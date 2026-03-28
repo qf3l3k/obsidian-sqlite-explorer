@@ -1,0 +1,238 @@
+.sqlite-poc-view {
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.sqlite-poc-root {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  height: 100%;
+  min-height: 0;
+}
+
+.sqlite-poc-chrome {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 16px 12px;
+  background: var(--background-primary);
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.sqlite-poc-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.sqlite-poc-file-name {
+  font-weight: 600;
+  min-width: 160px;
+}
+
+.sqlite-poc-selector-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 260px;
+  min-width: 220px;
+}
+
+.sqlite-poc-label {
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.sqlite-poc-selector {
+  width: 100%;
+}
+
+.sqlite-poc-refresh {
+  white-space: nowrap;
+}
+
+.sqlite-poc-schema-toggle {
+  white-space: nowrap;
+}
+
+.sqlite-poc-query-toggle {
+  white-space: nowrap;
+}
+
+.sqlite-poc-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 16px;
+  gap: 12px;
+  overflow: hidden;
+}
+
+.sqlite-poc-query {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--background-secondary);
+  font-family: var(--font-monospace);
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.sqlite-poc-query-runner {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-secondary-alt);
+}
+
+.sqlite-poc-query-runner-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sqlite-poc-query-runner-title {
+  margin: 0;
+}
+
+.sqlite-poc-query-editor {
+  width: 100%;
+  min-height: 120px;
+  resize: vertical;
+  padding: 10px 12px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: var(--background-primary);
+  color: var(--text-normal);
+  font-family: var(--font-monospace);
+  line-height: 1.4;
+}
+
+.sqlite-poc-query-runner-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sqlite-poc-query-run {
+  white-space: nowrap;
+}
+
+.sqlite-poc-query-reset {
+  white-space: nowrap;
+}
+
+.sqlite-poc-query-error {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: var(--background-modifier-error);
+  color: var(--text-error);
+}
+
+.sqlite-poc-result-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sqlite-poc-result-title {
+  margin: 0;
+}
+
+.sqlite-poc-grid-wrap {
+  overflow: auto;
+  flex: 1 1 auto;
+  min-height: 0;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-primary);
+}
+
+.sqlite-poc-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.sqlite-poc-table th,
+.sqlite-poc-table td {
+  padding: 6px 8px;
+  border: 1px solid var(--background-modifier-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.sqlite-poc-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--background-secondary);
+}
+
+.sqlite-poc-schema {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-secondary-alt);
+}
+
+.sqlite-poc-schema-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sqlite-poc-schema-title {
+  margin: 0;
+}
+
+.sqlite-poc-schema-query {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--background-primary);
+  font-family: var(--font-monospace);
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.sqlite-poc-schema-grid-wrap {
+  overflow: auto;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: var(--background-primary);
+}
+
+.sqlite-poc-schema-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.sqlite-poc-schema-table th,
+.sqlite-poc-schema-table td {
+  padding: 6px 8px;
+  border: 1px solid var(--background-modifier-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.sqlite-poc-muted {
+  color: var(--text-muted);
+}
