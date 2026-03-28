@@ -25,5 +25,19 @@ export class SqliteSettingTab extends PluginSettingTab {
             await this.plugin.saveSettings();
           })
       );
+
+    new Setting(containerEl)
+      .setName("Max query result rows")
+      .setDesc("Hard cap for rows rendered from custom queries and sqlite-query blocks")
+      .addSlider((slider) =>
+        slider
+          .setLimits(10, 5000, 10)
+          .setValue(this.plugin.settings.maxQueryResultRows)
+          .setDynamicTooltip()
+          .onChange(async (value) => {
+            this.plugin.settings.maxQueryResultRows = value;
+            await this.plugin.saveSettings();
+          })
+      );
   }
 }

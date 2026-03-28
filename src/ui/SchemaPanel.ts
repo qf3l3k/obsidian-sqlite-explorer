@@ -7,6 +7,16 @@ export function renderSchemaPanel(container: HTMLElement, schema: TableSchema): 
     text: `Schema: ${schema.tableName}`,
     cls: "sqlite-poc-schema-title"
   });
+  const summary = header.createDiv({ cls: "sqlite-poc-schema-summary" });
+  const countPill = summary.createDiv({ cls: "sqlite-poc-meta-pill" });
+  countPill.createEl("span", {
+    text: "Columns",
+    cls: "sqlite-poc-meta-pill-label"
+  });
+  countPill.createEl("span", {
+    text: String(schema.columns.length),
+    cls: "sqlite-poc-meta-pill-value"
+  });
 
   panel.createEl("pre", {
     text: schema.sql,

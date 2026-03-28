@@ -17,6 +17,8 @@ export interface QueryResult {
   columns: string[];
   rows: unknown[][];
   sql: string;
+  totalRows: number;
+  truncated: boolean;
 }
 
 export interface TableSchemaColumn {
@@ -105,16 +107,20 @@ export class SqliteDatabaseSession {
     }
   }
 
-  runReadOnlyQuery(sql: string): QueryResult {
+  runReadOnlyQuery(sql: string, maxRows = Number.POSITIVE_INFINITY): QueryResult {
     this.assertDatabaseOpen();
 
     const { normalizedSql } = validateReadOnlySql(sql);
     const result = this.database.exec(normalizedSql)[0];
+    const values = result?.values ?? [];
+    const safeMaxRows = Number.isFinite(maxRows) && maxRows > 0 ? Math.floor(maxRows) : Number.POSITIVE_INFINITY;
 
     return {
       columns: result?.columns ?? [],
-      rows: result?.values ?? [],
-      sql: normalizedSql
+      rows: values.slice(0, safeMaxRows),
+      sql: normalizedSql,
+      totalRows: values.length,
+      truncated: values.length > safeMaxRows
     };
   }
 
@@ -168,9 +174,13 @@ export class SqliteService {
   constructor(private readonly vault: Vault, private readonly pluginDir: string) {}
 
   async openDatabaseFile(file: TFile): Promise<SqliteDatabaseSession> {
-    this.ensureSupportedExtension(file.path);
+    return await this.openDatabasePath(file.path, file.name);
+  }
 
-    const normalizedPath = normalizePath(file.path);
+  async openDatabasePath(vaultPath: string, displayName?: string): Promise<SqliteDatabaseSession> {
+    this.ensureSupportedExtension(vaultPath);
+
+    const normalizedPath = normalizePath(vaultPath);
     const absolutePath = this.resolveVaultPath(normalizedPath);
     const bytes = await fs.readFile(absolutePath);
     const sqlJs = await this.getSqlJs();
@@ -179,7 +189,7 @@ export class SqliteService {
       sqlJs,
       absolutePath,
       normalizedPath,
-      file.name,
+      displayName ?? path.basename(normalizedPath),
       bytes
     );
   }

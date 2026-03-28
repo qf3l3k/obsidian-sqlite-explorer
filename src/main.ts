@@ -1,14 +1,21 @@
 import path from "node:path";
 import { FileSystemAdapter, Notice, Plugin, TFile, WorkspaceLeaf } from "obsidian";
 import { SQLITE_DATABASE_VIEW_TYPE, SUPPORTED_EXTENSION_SET, SUPPORTED_EXTENSIONS } from "./constants";
-import { DEFAULT_SETTINGS, type SqlitePluginSettings } from "./settings";
+import { DEFAULT_SETTINGS, type SqlitePluginData, type SqlitePluginSettings } from "./settings";
 import { type SqliteDatabaseSession, SqliteService } from "./sqlite/SqliteService";
+import { SqliteQueryBlockRenderer } from "./blocks/SqliteQueryBlockRenderer";
+import { PersistedStateService } from "./state/PersistedStateService";
 import { SqliteSettingTab } from "./ui/SqliteSettingTab";
 import { SqliteDatabaseView } from "./ui/SqliteDatabaseView";
 
 export default class SqlitePlugin extends Plugin {
   settings: SqlitePluginSettings = DEFAULT_SETTINGS;
   private sqliteService!: SqliteService;
+  private stateService!: PersistedStateService;
+  private pluginData: SqlitePluginData = {
+    settings: DEFAULT_SETTINGS,
+    databaseViewState: {}
+  };
 
   async onload(): Promise<void> {
     await this.loadSettings();
@@ -21,6 +28,10 @@ export default class SqlitePlugin extends Plugin {
     this.registerExtensions([...SUPPORTED_EXTENSIONS], SQLITE_DATABASE_VIEW_TYPE);
 
     this.addSettingTab(new SqliteSettingTab(this.app, this));
+    this.registerMarkdownCodeBlockProcessor("sqlite-query", (source, el, ctx) => {
+      const child = new SqliteQueryBlockRenderer(el, this, source, ctx);
+      ctx.addChild(child);
+    });
 
     this.addCommand({
       id: "open-current-sqlite-file",
@@ -41,14 +52,21 @@ export default class SqlitePlugin extends Plugin {
   }
 
   async loadSettings(): Promise<void> {
-    this.settings = {
-      ...DEFAULT_SETTINGS,
-      ...(await this.loadData())
+    const loaded = (await this.loadData()) as Partial<SqlitePluginData> | null;
+    this.pluginData = {
+      settings: {
+        ...DEFAULT_SETTINGS,
+        ...(loaded?.settings ?? loaded ?? {})
+      },
+      databaseViewState: loaded?.databaseViewState ?? {}
     };
+    this.settings = this.pluginData.settings;
+    this.stateService = new PersistedStateService(this.pluginData.databaseViewState);
   }
 
   async saveSettings(): Promise<void> {
-    await this.saveData(this.settings);
+    this.pluginData.settings = this.settings;
+    await this.saveData(this.pluginData);
   }
 
   isSupportedDatabaseExtension(extension: string): boolean {
@@ -61,6 +79,19 @@ export default class SqlitePlugin extends Plugin {
 
   async openSessionForFile(file: TFile): Promise<SqliteDatabaseSession> {
     return await this.sqliteService.openDatabaseFile(file);
+  }
+
+  async openSessionForPath(vaultPath: string): Promise<SqliteDatabaseSession> {
+    return await this.sqliteService.openDatabasePath(vaultPath);
+  }
+
+  getLastSelectedTable(databasePath: string): string | null {
+    return this.stateService.getLastSelectedTable(databasePath);
+  }
+
+  async setLastSelectedTable(databasePath: string, tableName: string | null): Promise<void> {
+    this.stateService.setLastSelectedTable(databasePath, tableName);
+    await this.saveSettings();
   }
 
   async openDatabaseFile(file: TFile, leaf?: WorkspaceLeaf): Promise<void> {

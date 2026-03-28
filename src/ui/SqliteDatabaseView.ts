@@ -1,7 +1,8 @@
 import { FileView, Notice, TFile, WorkspaceLeaf } from "obsidian";
 import { SQLITE_DATABASE_VIEW_TYPE } from "../constants";
 import type { SqlitePlugin } from "../main";
-import type { QueryResult, SqliteDatabaseSession, TablePreview } from "../sqlite/SqliteService";
+import type { QueryResult, SqliteDatabaseSession } from "../sqlite/SqliteService";
+import { copyResultAsMarkdownTable, exportResultAsCsv } from "./exportHelpers";
 import { renderSchemaPanel } from "./SchemaPanel";
 import { renderQueryRunnerPanel } from "./QueryRunnerPanel";
 
@@ -51,6 +52,7 @@ export class SqliteDatabaseView extends FileView {
     this.selectedTable = null;
     this.queryError = null;
     this.queryResult = null;
+    this.queryText = "";
   }
 
   async onRename(file: TFile): Promise<void> {
@@ -79,6 +81,7 @@ export class SqliteDatabaseView extends FileView {
 
     try {
       this.session = await this.plugin.openSessionForFile(file);
+      this.selectedTable = this.plugin.getLastSelectedTable(file.path);
       await this.renderLoadedState();
     } catch (error) {
       await this.renderError(error);
@@ -99,21 +102,30 @@ export class SqliteDatabaseView extends FileView {
     const tables = session.listUserTables();
     this.selectedTable =
       this.selectedTable && tables.includes(this.selectedTable) ? this.selectedTable : tables[0] ?? null;
+    if (this.selectedTable) {
+      await this.plugin.setLastSelectedTable(this.file.path, this.selectedTable);
+    }
 
     const chrome = contentEl.createDiv({ cls: "sqlite-poc-chrome" });
-    const toolbar = chrome.createDiv({ cls: "sqlite-poc-toolbar" });
-    toolbar.createEl("div", {
+    const metaBar = chrome.createDiv({ cls: "sqlite-poc-meta-bar" });
+    metaBar.createEl("div", {
       text: this.file.name,
       cls: "sqlite-poc-file-name"
     });
+    this.renderMetaPill(metaBar, "Tables", String(tables.length));
 
-    const selectorWrap = toolbar.createDiv({ cls: "sqlite-poc-selector-wrap" });
+    const toolbar = chrome.createDiv({ cls: "sqlite-poc-toolbar" });
+    const leftTools = toolbar.createDiv({ cls: "sqlite-poc-toolbar-group sqlite-poc-toolbar-group-grow" });
+
+    const selectorWrap = leftTools.createDiv({ cls: "sqlite-poc-selector-wrap" });
+    selectorWrap.setAttr("title", "Choose which table to preview.");
     selectorWrap.createEl("span", {
       text: "Table",
       cls: "sqlite-poc-label"
     });
 
-    const selector = selectorWrap.createEl("select", { cls: "sqlite-poc-selector" });
+    const selectorField = selectorWrap.createDiv({ cls: "sqlite-poc-selector-field" });
+    const selector = selectorField.createEl("select", { cls: "sqlite-poc-selector" });
     selector.disabled = tables.length === 0;
 
     for (const tableName of tables) {
@@ -129,30 +141,40 @@ export class SqliteDatabaseView extends FileView {
       this.queryText = this.selectedTable ? this.buildDefaultQuery(this.selectedTable) : "";
       this.queryError = null;
       this.queryResult = null;
+      await this.plugin.setLastSelectedTable(this.file.path, this.selectedTable);
       await this.renderLoadedState();
     };
+    selectorField.createEl("span", {
+      text: "▾",
+      cls: "sqlite-poc-selector-chevron"
+    });
 
-    const refreshButton = toolbar.createEl("button", {
+    const rightTools = toolbar.createDiv({ cls: "sqlite-poc-toolbar-group" });
+
+    const refreshButton = rightTools.createEl("button", {
       text: "Refresh",
       cls: "sqlite-poc-refresh"
     });
+    refreshButton.setAttr("title", "Reload the current database file from disk.");
     refreshButton.onclick = async () => {
       await this.refresh();
     };
 
-    const schemaButton = toolbar.createEl("button", {
+    const schemaButton = rightTools.createEl("button", {
       text: this.isSchemaVisible ? "Hide Schema" : "Show Schema",
       cls: "sqlite-poc-schema-toggle"
     });
+    schemaButton.setAttr("title", "Toggle schema details for the selected table.");
     schemaButton.onclick = async () => {
       this.isSchemaVisible = !this.isSchemaVisible;
       await this.renderLoadedState();
     };
 
-    const queryButton = toolbar.createEl("button", {
+    const queryButton = rightTools.createEl("button", {
       text: this.isQueryRunnerVisible ? "Hide Query" : "Show Query",
       cls: "sqlite-poc-query-toggle"
     });
+    queryButton.setAttr("title", "Toggle the read-only SQL runner.");
     queryButton.onclick = async () => {
       this.isQueryRunnerVisible = !this.isQueryRunnerVisible;
       if (!this.queryText && this.selectedTable) {
@@ -165,7 +187,7 @@ export class SqliteDatabaseView extends FileView {
 
     if (tables.length === 0 || !this.selectedTable) {
       body.createEl("p", {
-        text: "No user tables found.",
+        text: "No user tables were found in this database.",
         cls: "sqlite-poc-muted"
       });
       return;
@@ -177,10 +199,17 @@ export class SqliteDatabaseView extends FileView {
 
     const preview = session.previewTable(this.selectedTable, this.plugin.settings.previewLimit);
     const result = this.queryResult ?? preview;
-    chrome.createEl("pre", {
-      text: result.sql,
-      cls: "sqlite-poc-query"
-    });
+    if (this.queryResult || this.isQueryRunnerVisible) {
+      const activeQuery = chrome.createDiv({ cls: "sqlite-poc-active-query" });
+      activeQuery.createEl("div", {
+        text: this.queryResult ? "Active Query" : "Default Preview",
+        cls: "sqlite-poc-active-query-label"
+      });
+      activeQuery.createEl("pre", {
+        text: result.sql,
+        cls: "sqlite-poc-query"
+      });
+    }
 
     if (this.isQueryRunnerVisible) {
       renderQueryRunnerPanel(chrome, {
@@ -203,10 +232,59 @@ export class SqliteDatabaseView extends FileView {
     }
 
     const resultHeader = body.createDiv({ cls: "sqlite-poc-result-header" });
-    resultHeader.createEl("h4", {
-      text: this.queryResult ? "Query Results" : `Preview: ${this.selectedTable}`,
+    resultHeader.createEl("div", {
+      text: "Table",
       cls: "sqlite-poc-result-title"
     });
+    const resultMeta = resultHeader.createDiv({ cls: "sqlite-poc-result-meta" });
+    resultMeta.createEl("span", {
+      text: result.truncated ? `${result.rows.length}/${result.totalRows} results` : `${result.rows.length} results`,
+      cls: "sqlite-poc-result-count"
+    });
+    resultMeta.createEl("span", {
+      text: this.queryResult ? "Custom query" : this.selectedTable,
+      cls: "sqlite-poc-result-context"
+    });
+    if (result.truncated) {
+      resultMeta.createEl("span", {
+        text: "limited by max result size",
+        cls: "sqlite-poc-result-context"
+      });
+    }
+
+    const actions = resultHeader.createDiv({ cls: "sqlite-poc-result-actions" });
+    const copyButton = actions.createEl("button", {
+      text: "Copy Markdown",
+      cls: "sqlite-poc-result-action"
+    });
+    copyButton.setAttr("title", "Copy the currently displayed result as a Markdown table.");
+    copyButton.onclick = async () => {
+      try {
+        await copyResultAsMarkdownTable(result);
+        new Notice("Copied current result as a Markdown table.");
+      } catch (error) {
+        new Notice(`Copy failed: ${this.toMessage(error)}`);
+      }
+    };
+
+    const exportButton = actions.createEl("button", {
+      text: "Export CSV",
+      cls: "sqlite-poc-result-action"
+    });
+    exportButton.setAttr("title", "Export the current result into a CSV file inside the vault.");
+    exportButton.onclick = async () => {
+      try {
+        const exportedPath = await exportResultAsCsv(
+          this.plugin.app,
+          this.file.path,
+          result,
+          this.queryResult ? "custom-query" : this.selectedTable ?? "preview"
+        );
+        new Notice(`Exported CSV to ${exportedPath}`);
+      } catch (error) {
+        new Notice(`CSV export failed: ${this.toMessage(error)}`);
+      }
+    };
 
     const gridWrap = body.createDiv({ cls: "sqlite-poc-grid-wrap" });
     const table = gridWrap.createEl("table", { cls: "sqlite-poc-table" });
@@ -222,7 +300,7 @@ export class SqliteDatabaseView extends FileView {
     if (result.rows.length === 0) {
       const row = tbody.createEl("tr");
       const cell = row.createEl("td", {
-        text: "Query returned no rows.",
+        text: this.queryResult ? "The query completed successfully but returned no rows." : "This table preview returned no rows.",
         cls: "sqlite-poc-muted"
       });
       cell.colSpan = Math.max(result.columns.length, 1);
@@ -239,13 +317,13 @@ export class SqliteDatabaseView extends FileView {
 
   private async runQuery(): Promise<void> {
     if (!this.session) {
-      this.queryError = "No database file is open.";
+      this.queryError = "No database file is open, so the query cannot be run.";
       await this.renderLoadedState();
       return;
     }
 
     try {
-      this.queryResult = this.session.runReadOnlyQuery(this.queryText);
+      this.queryResult = this.session.runReadOnlyQuery(this.queryText, this.plugin.settings.maxQueryResultRows);
       this.queryError = null;
     } catch (error) {
       this.queryResult = null;
@@ -274,10 +352,24 @@ export class SqliteDatabaseView extends FileView {
     return `SELECT * FROM "${tableName.replaceAll("\"", "\"\"")}" LIMIT ${this.plugin.settings.previewLimit}`;
   }
 
+  private renderMetaPill(container: HTMLElement, label: string, value: string): void {
+    const pill = container.createDiv({ cls: "sqlite-poc-meta-pill" });
+    pill.createEl("span", {
+      text: label,
+      cls: "sqlite-poc-meta-pill-label"
+    });
+    pill.createEl("span", {
+      text: value,
+      cls: "sqlite-poc-meta-pill-value"
+    });
+  }
+
   private async renderEmptyState(message: string): Promise<void> {
     const { contentEl } = this;
     contentEl.empty();
-    contentEl.createEl("p", {
+    const empty = contentEl.createDiv({ cls: "sqlite-poc-empty-state" });
+    empty.createEl("h3", { text: "SQLite Browser" });
+    empty.createEl("p", {
       text: message,
       cls: "sqlite-poc-muted"
     });

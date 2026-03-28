@@ -7,6 +7,7 @@ This repository contains a proof-of-concept desktop-only Obsidian plugin that:
 - lists user tables from `sqlite_master`
 - executes `SELECT * FROM <table> LIMIT <n>` for preview
 - renders a dedicated database browser view with a toolbar and preview grid
+- renders `sqlite-query` fenced code blocks in reading view
 
 ## Library choice
 
@@ -23,6 +24,7 @@ Tradeoff:
 - the plugin reads the database file bytes and opens them as an in-memory SQLite database
 - that means the proof of concept is operationally read-only, but it is not using SQLite's on-disk `mode=ro` file handle semantics
 - very large databases will increase memory use because the full file is loaded into memory
+- query output can also be large, so the plugin includes configurable row caps for previews and rendered query results
 
 ## Packaging notes
 
@@ -41,4 +43,43 @@ Tradeoff:
 1. Enable the plugin in Obsidian desktop
 2. Open any vault file ending in `.sqlite`, `.sqlite3`, or `.db`
 3. Obsidian will open it in the custom SQLite database browser view
-4. Use the toolbar to switch tables and refresh the preview
+4. Use the toolbar to switch tables, inspect schema, run read-only SQL, copy results as Markdown, or export CSV
+
+## sqlite-query Blocks
+
+In reading view, the plugin also renders fenced `sqlite-query` blocks against a vault-relative SQLite source.
+
+Example:
+
+```sqlite-query
+source: Assets/Data/infra.sqlite
+view: table
+refresh: manual
+sql: |
+  SELECT hostname, role, ip_address
+  FROM servers
+  ORDER BY hostname;
+```
+
+Supported fields:
+
+- `source`: vault-relative path to a `.sqlite`, `.sqlite3`, or `.db` file
+- `view`: `table`, `list`, or `value`
+- `refresh`: currently `manual`
+- `sql`: multiline SQL block
+
+Notes:
+
+- blocks render in reading view
+- the same read-only SQL validation rules are used as in the database browser
+- rendered blocks support `Refresh` and `Embed`
+- `Embed` replaces the live block with a static markdown snapshot and embedded timestamp metadata
+
+## Settings
+
+The settings tab exposes desktop-first limits for:
+
+- default table preview row limit
+- maximum rendered rows for custom queries and `sqlite-query` blocks
+
+The plugin also remembers the last selected table for each database file.

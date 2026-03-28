@@ -16,6 +16,10 @@ export function renderQueryRunnerPanel(
     text: "Query Runner",
     cls: "sqlite-poc-query-runner-title"
   });
+  header.createEl("span", {
+    text: "Read-only",
+    cls: "sqlite-poc-query-runner-badge"
+  });
 
   const textarea = panel.createEl("textarea", {
     cls: "sqlite-poc-query-editor"
