@@ -1,0 +1,47 @@
+# Architecture
+
+## Overview
+
+The plugin is organized around a few clear module boundaries:
+
+- `src/sqlite/`
+  SQLite access, query execution, schema inspection, and SQL safety validation.
+- `src/ui/`
+  Obsidian view components and rendering helpers only. UI modules should not implement SQL policy.
+- `src/blocks/`
+  `sqlite-query` fenced code block parsing, rendering, and embedding.
+- `src/state/`
+  Persisted UI state such as the last selected table for a database file.
+- `src/main.ts`
+  Plugin wiring, registration, and shared service access.
+
+## Core Rules
+
+- `SqliteDatabaseSession` is the source of truth for query execution.
+- `validateReadOnlySql` is the single place where read-only SQL rules are enforced.
+- UI modules call shared SQLite/session methods instead of implementing their own SQL behavior.
+- Reading-view `sqlite-query` blocks and the database browser share the same query safety rules and result limits.
+
+## Data Flow
+
+### Database browser view
+
+1. `SqliteDatabaseView` asks the plugin for a session for the current file.
+2. The session lists tables, previews rows, inspects schema, and runs validated queries.
+3. UI state such as the last selected table is persisted via `PersistedStateService`.
+
+### sqlite-query blocks
+
+1. `sqliteQueryBlockParser` parses fenced block fields.
+2. `SqliteQueryBlockRenderer` resolves the vault-relative database path.
+3. A shared session is opened via the plugin, the query is executed through `runReadOnlyQuery`, and the result is rendered.
+4. `Embed` rewrites the note with a static markdown snapshot.
+
+## Testing
+
+The current tests focus on the most critical pure logic:
+
+- SQL validator rules
+- `sqlite-query` block parser behavior
+
+These tests live under `tests/` and run through Node's built-in test runner.

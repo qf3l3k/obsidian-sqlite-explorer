@@ -38,6 +38,10 @@ Tradeoff:
 2. Run `npm run build`
 3. Copy `manifest.json`, `main.js`, `styles.css`, and the emitted `assets/` directory into your vault plugin folder
 
+## Architecture
+
+See [ARCHITECTURE.md](./ARCHITECTURE.md) for module boundaries, shared service rules, and testing scope.
+
 ## Usage
 
 1. Enable the plugin in Obsidian desktop
