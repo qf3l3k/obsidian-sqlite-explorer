@@ -183,6 +183,18 @@ export class SqliteDatabaseView extends FileView {
       await this.renderLoadedState();
     };
 
+    const copyButton = rightTools.createEl("button", {
+      text: "Copy Markdown",
+      cls: "sqlite-poc-result-action"
+    });
+    copyButton.setAttr("title", "Copy the currently displayed result as a Markdown table.");
+
+    const exportButton = rightTools.createEl("button", {
+      text: "Export CSV",
+      cls: "sqlite-poc-result-action"
+    });
+    exportButton.setAttr("title", "Export the current result into a CSV file inside the vault.");
+
     const body = contentEl.createDiv({ cls: "sqlite-poc-body" });
 
     if (tables.length === 0 || !this.selectedTable) {
@@ -251,13 +263,6 @@ export class SqliteDatabaseView extends FileView {
         cls: "sqlite-poc-result-context"
       });
     }
-
-    const actions = resultHeader.createDiv({ cls: "sqlite-poc-result-actions" });
-    const copyButton = actions.createEl("button", {
-      text: "Copy Markdown",
-      cls: "sqlite-poc-result-action"
-    });
-    copyButton.setAttr("title", "Copy the currently displayed result as a Markdown table.");
     copyButton.onclick = async () => {
       try {
         await copyResultAsMarkdownTable(result);
@@ -266,12 +271,6 @@ export class SqliteDatabaseView extends FileView {
         new Notice(`Copy failed: ${this.toMessage(error)}`);
       }
     };
-
-    const exportButton = actions.createEl("button", {
-      text: "Export CSV",
-      cls: "sqlite-poc-result-action"
-    });
-    exportButton.setAttr("title", "Export the current result into a CSV file inside the vault.");
     exportButton.onclick = async () => {
       try {
         const exportedPath = await exportResultAsCsv(
