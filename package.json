@@ -1,6 +1,6 @@
 {
   "name": "obsidian-sqlite-plugin",
-  "version": "0.0.1",
+  "version": "0.2.0",
   "description": "Proof-of-concept Obsidian plugin for browsing SQLite databases from a vault path.",
   "main": "main.js",
   "type": "module",
