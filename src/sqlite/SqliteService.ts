@@ -11,13 +11,13 @@ export interface TablePreview {
   columns: string[];
   rows: unknown[][];
   sql: string;
+  truncated: boolean;
 }
 
 export interface QueryResult {
   columns: string[];
   rows: unknown[][];
   sql: string;
-  totalRows: number;
   truncated: boolean;
 }
 
@@ -65,14 +65,18 @@ export class SqliteDatabaseSession {
     this.assertDatabaseOpen();
 
     const safeLimit = Number.isFinite(limit) && limit > 0 ? Math.floor(limit) : DEFAULT_LIMIT;
-    const sql = `SELECT * FROM ${this.quoteIdentifier(tableName)} LIMIT ${safeLimit}`;
+    // Fetch one extra row to detect truncation without loading the full table.
+    const sql = `SELECT * FROM ${this.quoteIdentifier(tableName)} LIMIT ${safeLimit + 1}`;
     const result = this.database.exec(sql)[0];
+    const allRows = result?.values ?? [];
+    const truncated = allRows.length > safeLimit;
 
     return {
       tableName,
       columns: result?.columns ?? [],
-      rows: result?.values ?? [],
-      sql
+      rows: truncated ? allRows.slice(0, safeLimit) : allRows,
+      sql: `SELECT * FROM ${this.quoteIdentifier(tableName)} LIMIT ${safeLimit}`,
+      truncated,
     };
   }
 
@@ -111,16 +115,24 @@ export class SqliteDatabaseSession {
     this.assertDatabaseOpen();
 
     const { normalizedSql } = validateReadOnlySql(sql);
-    const result = this.database.exec(normalizedSql)[0];
-    const values = result?.values ?? [];
     const safeMaxRows = Number.isFinite(maxRows) && maxRows > 0 ? Math.floor(maxRows) : Number.POSITIVE_INFINITY;
+
+    // Inject LIMIT safeMaxRows+1 when the query has no existing LIMIT and a
+    // finite cap is configured. Fetching one extra row tells us whether more
+    // rows exist without loading the entire result set into memory.
+    const hasExistingLimit = /\blimit\b/i.test(normalizedSql);
+    const shouldInjectLimit = !hasExistingLimit && Number.isFinite(safeMaxRows);
+    const execSql = shouldInjectLimit ? `${normalizedSql} LIMIT ${safeMaxRows + 1}` : normalizedSql;
+
+    const result = this.database.exec(execSql)[0];
+    const allRows = result?.values ?? [];
+    const truncated = allRows.length > safeMaxRows;
 
     return {
       columns: result?.columns ?? [],
-      rows: values.slice(0, safeMaxRows),
+      rows: truncated ? allRows.slice(0, safeMaxRows) : allRows,
       sql: normalizedSql,
-      totalRows: values.length,
-      truncated: values.length > safeMaxRows
+      truncated,
     };
   }
 

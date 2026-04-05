@@ -250,7 +250,7 @@ export class SqliteDatabaseView extends FileView {
     });
     const resultMeta = resultHeader.createDiv({ cls: "sqlite-poc-result-meta" });
     resultMeta.createEl("span", {
-      text: result.truncated ? `${result.rows.length}/${result.totalRows} results` : `${result.rows.length} results`,
+      text: result.truncated ? `${result.rows.length}+ results` : `${result.rows.length} results`,
       cls: "sqlite-poc-result-count"
     });
     resultMeta.createEl("span", {
