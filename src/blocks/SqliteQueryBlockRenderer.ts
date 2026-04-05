@@ -74,7 +74,7 @@ export class SqliteQueryBlockRenderer extends MarkdownRenderChild {
         const body = this.containerEl.createDiv({ cls: "sqlite-poc-block-body" });
         if (result.truncated) {
           body.createEl("p", {
-            text: `Showing first ${result.rows.length} rows out of ${result.totalRows}. Increase the max query result rows setting to render more.`,
+            text: `Showing first ${result.rows.length} rows. Increase the max query result rows setting to render more.`,
             cls: "sqlite-poc-muted sqlite-poc-block-note"
           });
         }
