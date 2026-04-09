@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.5.0] - 2026-04-09
+
+### Changed
+
+- **Toolbar redesign** — the meta bar (filename + table count) is folded into the single toolbar row, saving a full row of vertical space in the chrome area.
+- **Stable toggle labels** — Schema and Query buttons now use fixed labels with Obsidian's `mod-cta` accent style when active, replacing the verbose "Show/Hide Schema" / "Show/Hide Query" pattern. `aria-pressed` is set on both buttons for accessibility.
+- **Copy Markdown and Export CSV** moved from the toolbar into the result header, placing them directly next to the row count they act on.
+- Result header title now shows the actual selected table name or "Custom query" instead of the hardcoded "Table" label.
+
+### Fixed
+
+- Schema and Query toggle buttons previously had no visible active indication because `color-mix(... transparent)` was overridden by Obsidian's button reset. Replaced with Obsidian's native `mod-cta` class for a reliable accent highlight.
+
 ## [0.4.0] - 2026-04-09
 
 ### Added
