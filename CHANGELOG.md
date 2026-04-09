@@ -2,6 +2,31 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.3.0] - 2026-04-09
+
+### Fixed
+
+- SQL validation incorrectly rejected queries containing blocked keywords (e.g. `UPDATE`, `DELETE`) inside quoted identifiers or string literals. A `stripLiterals()` step now removes single-quoted strings, double-quoted identifiers, and backtick identifiers before the keyword scan.
+- `runReadOnlyQuery` previously fetched the entire result set into memory before applying the row cap. A `LIMIT safeMaxRows+1` clause is now injected at the SQL level when no LIMIT is already present, so only the needed rows are loaded. The same technique is applied to `previewTable`.
+- `SqliteQueryBlockRenderer.render()` continued writing to the DOM after the component was unloaded. A `cancelled` flag set in `onunload()` guards all post-`await` DOM writes and ensures the acquired session is released cleanly.
+
+### Changed
+
+- `SqliteDatabaseView.renderLoadedState()` decomposed into focused private helpers (`renderMetaBar`, `renderToolbar`, `renderActiveQuery`, `renderResultHeader`, `renderResultGrid`). Button `onclick` handlers are now wired immediately after the result is computed rather than ~150 lines after button creation.
+- `sqlite-query` blocks now share a single database session per vault path when multiple blocks on the same note reference the same file. A `SessionRegistry` ref-counts open sessions and closes them once all renders on a page complete.
+- All internal `sqlite-poc-*` CSS class names renamed to `sqlite-*`. Error messages and `package.json` description no longer reference "proof of concept".
+- `manifest.json` and `package.json` versions are now kept in sync with the release tag.
+
+### Added
+
+- ESLint with `@typescript-eslint/recommended` rules. `npm run lint` and `npm run lint:fix` scripts added.
+- `"type": "module"` added to `package.json`, eliminating Node module-type warnings during test runs.
+
+### Removed
+
+- `totalRows` field removed from `QueryResult` — no longer knowable without a separate `COUNT(*)` query once `LIMIT` injection is in place. UI now shows `500+ results` instead of `500/10000 results`.
+- Empty placeholder file `src/ui/SqliteExplorerView.ts` deleted.
+
 ## [0.2.0] - 2026-03-28
 
 ### Added
