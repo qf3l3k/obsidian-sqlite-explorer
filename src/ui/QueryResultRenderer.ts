@@ -43,7 +43,7 @@ function renderTable(container: HTMLElement, result: QueryResult): void {
   for (const values of result.rows) {
     const row = tbody.createEl("tr");
     for (const value of values) {
-      row.createEl("td", { text: formatCell(value) });
+      renderCell(row.createEl("td"), value);
     }
   }
 }
@@ -89,14 +89,42 @@ function renderValue(container: HTMLElement, result: QueryResult): void {
   });
 }
 
-function formatCell(value: unknown): string {
+/**
+ * Populates a table cell element with type-aware content.
+ * Exported so the database browser view can use the same rendering logic.
+ */
+export function renderCell(td: HTMLElement, value: unknown): void {
   if (value === null || value === undefined) {
-    return "";
+    td.addClass("sqlite-cell-null");
+    td.createEl("span", { text: "null", cls: "sqlite-null-badge" });
+    return;
   }
 
   if (value instanceof Uint8Array) {
-    return `<blob ${value.byteLength} bytes>`;
+    td.createEl("span", {
+      text: `blob · ${formatByteSize(value.byteLength)}`,
+      cls: "sqlite-blob-badge"
+    });
+    return;
   }
 
+  if (typeof value === "number") {
+    td.addClass("sqlite-cell-num");
+    td.setText(String(value));
+    return;
+  }
+
+  td.setText(String(value));
+}
+
+function formatByteSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function formatCell(value: unknown): string {
+  if (value === null || value === undefined) return "";
+  if (value instanceof Uint8Array) return `blob · ${formatByteSize(value.byteLength)}`;
   return String(value);
 }

@@ -5,6 +5,7 @@ import type { QueryResult, SqliteDatabaseSession, TablePreview } from "../sqlite
 import { copyResultAsMarkdownTable, exportResultAsCsv } from "./exportHelpers";
 import { renderSchemaPanel } from "./SchemaPanel";
 import { renderQueryRunnerPanel } from "./QueryRunnerPanel";
+import { renderCell } from "./QueryResultRenderer";
 
 export class SqliteDatabaseView extends FileView {
   private session: SqliteDatabaseSession | null = null;
@@ -325,7 +326,7 @@ export class SqliteDatabaseView extends FileView {
     for (const rowValues of result.rows) {
       const row = tbody.createEl("tr");
       for (const value of rowValues) {
-        row.createEl("td", { text: this.formatCell(value) });
+        renderCell(row.createEl("td"), value);
       }
     }
   }
@@ -371,16 +372,6 @@ export class SqliteDatabaseView extends FileView {
     const message = this.toMessage(error);
     await this.renderEmptyState(message);
     new Notice(message);
-  }
-
-  private formatCell(value: unknown): string {
-    if (value === null || value === undefined) {
-      return "";
-    }
-    if (value instanceof Uint8Array) {
-      return `<blob ${value.byteLength} bytes>`;
-    }
-    return String(value);
   }
 
   private toMessage(error: unknown): string {
