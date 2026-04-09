@@ -53,13 +53,14 @@ export class SqliteQueryBlockRenderer extends MarkdownRenderChild {
         await this.render();
       };
 
-      // Opening the session reads the database file from disk — this is the
+      // Acquiring the session reads the database file from disk — this is the
       // only await in render(), so it is the only point where onunload() can
-      // fire and set cancelled while we are suspended.
-      const session = await this.plugin.openSessionForPath(resolvedSource);
+      // fire and set cancelled while we are suspended. The registry shares one
+      // open session across all blocks that reference the same database file.
+      const session = await this.plugin.sessionRegistry.acquire(resolvedSource);
 
       if (this.cancelled) {
-        session.close();
+        this.plugin.sessionRegistry.release(resolvedSource);
         return;
       }
 
@@ -99,7 +100,7 @@ export class SqliteQueryBlockRenderer extends MarkdownRenderChild {
         }
         renderQueryResult(body, result, block.view);
       } finally {
-        session.close();
+        this.plugin.sessionRegistry.release(resolvedSource);
       }
     } catch (error) {
       if (this.cancelled) return;

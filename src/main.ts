@@ -3,6 +3,7 @@ import { FileSystemAdapter, Notice, Plugin, TFile, WorkspaceLeaf } from "obsidia
 import { SQLITE_DATABASE_VIEW_TYPE, SUPPORTED_EXTENSION_SET, SUPPORTED_EXTENSIONS } from "./constants";
 import { DEFAULT_SETTINGS, type SqlitePluginData, type SqlitePluginSettings } from "./settings";
 import { type SqliteDatabaseSession, SqliteService } from "./sqlite/SqliteService";
+import { SessionRegistry } from "./sqlite/SessionRegistry";
 import { SqliteQueryBlockRenderer } from "./blocks/SqliteQueryBlockRenderer";
 import { PersistedStateService } from "./state/PersistedStateService";
 import { SqliteSettingTab } from "./ui/SqliteSettingTab";
@@ -10,6 +11,7 @@ import { SqliteDatabaseView } from "./ui/SqliteDatabaseView";
 
 export default class SqlitePlugin extends Plugin {
   settings: SqlitePluginSettings = DEFAULT_SETTINGS;
+  sessionRegistry!: SessionRegistry;
   private sqliteService!: SqliteService;
   private stateService!: PersistedStateService;
   private pluginData: SqlitePluginData = {
@@ -21,6 +23,7 @@ export default class SqlitePlugin extends Plugin {
     await this.loadSettings();
 
     this.sqliteService = new SqliteService(this.app.vault, this.getPluginDir());
+    this.sessionRegistry = new SessionRegistry(this.sqliteService);
     this.registerView(
       SQLITE_DATABASE_VIEW_TYPE,
       (leaf) => new SqliteDatabaseView(leaf, this)
@@ -48,6 +51,7 @@ export default class SqlitePlugin extends Plugin {
   }
 
   async onunload(): Promise<void> {
+    this.sessionRegistry.closeAll();
     await this.app.workspace.detachLeavesOfType(SQLITE_DATABASE_VIEW_TYPE);
   }
 
@@ -79,10 +83,6 @@ export default class SqlitePlugin extends Plugin {
 
   async openSessionForFile(file: TFile): Promise<SqliteDatabaseSession> {
     return await this.sqliteService.openDatabaseFile(file);
-  }
-
-  async openSessionForPath(vaultPath: string): Promise<SqliteDatabaseSession> {
-    return await this.sqliteService.openDatabasePath(vaultPath);
   }
 
   getLastSelectedTable(databasePath: string): string | null {
