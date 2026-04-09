@@ -1,89 +1,164 @@
-# SQLite POC for Obsidian
+# SQLite Plugin for Obsidian
 
-This repository contains a proof-of-concept desktop-only Obsidian plugin that:
+A desktop-only Obsidian plugin for browsing SQLite databases stored in your vault. Open any `.sqlite`, `.sqlite3`, or `.db` file directly in Obsidian and query it with a read-only SQL runner, or embed live query results in your notes using fenced code blocks.
 
-- opens SQLite database files directly from the vault file tree
-- supports `.sqlite`, `.sqlite3`, and `.db`
-- lists user tables from `sqlite_master`
-- executes `SELECT * FROM <table> LIMIT <n>` for preview
-- renders a dedicated database browser view with a toolbar and preview grid
-- renders `sqlite-query` fenced code blocks in reading view
+## Features
 
-## Library choice
+- Opens SQLite database files from the vault file tree in a dedicated browser view
+- Table selector, schema inspector, read-only SQL runner, Markdown copy, and CSV export
+- `sqlite-query` fenced code blocks rendered in reading view with `table`, `list`, and `value` display modes
+- Static snapshot embedding — convert a live query block into a Markdown table frozen at a point in time
+- Configurable row limits for previews and query results
+- Per-database memory of the last selected table
 
-The implementation uses `sql.js` rather than `better-sqlite3` or `sqlite3`.
+## Installation
 
-Why:
+### From vault plugin folder
 
-- it avoids native Node/Electron rebuild requirements inside Obsidian's desktop runtime
-- it bundles cleanly into an Obsidian plugin with a single WASM sidecar
-- it is sufficient for read-only inspection of a database file loaded from disk
+1. Run `npm install && npm run build`
+2. Copy `manifest.json`, `main.js`, `styles.css`, and the `assets/` directory into your vault's `.obsidian/plugins/sqlite-plugin/` folder
+3. Enable the plugin in **Settings → Community plugins**
 
-Tradeoff:
+### Development
 
-- the plugin reads the database file bytes and opens them as an in-memory SQLite database
-- that means the proof of concept is operationally read-only, but it is not using SQLite's on-disk `mode=ro` file handle semantics
-- very large databases will increase memory use because the full file is loaded into memory
-- query output can also be large, so the plugin includes configurable row caps for previews and rendered query results
+```bash
+npm install
+npm run dev      # watch mode — rebuilds on file changes
+npm run lint     # ESLint check
+npm test         # run unit tests
+```
 
-## Packaging notes
+## Database Browser View
 
-- `sql.js` requires shipping `sql-wasm.wasm` alongside `main.js`
-- the provided `esbuild.config.mjs` emits the WASM asset into `assets/` and the plugin loads it from disk with `wasmBinary` at runtime
-- this approach is materially simpler than packaging native modules for Obsidian's Electron version
+Open any `.sqlite`, `.sqlite3`, or `.db` file from the vault file tree. Obsidian routes it to the SQLite browser view automatically.
 
-## Build
+**Toolbar controls:**
 
-1. Install dependencies with `npm install`
-2. Run `npm run build`
-3. Copy `manifest.json`, `main.js`, `styles.css`, and the emitted `assets/` directory into your vault plugin folder
+| Control | Description |
+|---------|-------------|
+| Table selector | Switch between user tables in the database |
+| Refresh | Reload the database file from disk |
+| Show/Hide Schema | Toggle column schema for the selected table (name, type, primary key, nullability, default) |
+| Show/Hide Query | Toggle the read-only SQL runner |
+| Copy Markdown | Copy the current result grid as a Markdown table |
+| Export CSV | Save the current result as a CSV file next to the database in the vault |
 
-## Architecture
-
-See [ARCHITECTURE.md](./ARCHITECTURE.md) for module boundaries, shared service rules, and testing scope.
-
-## Usage
-
-1. Enable the plugin in Obsidian desktop
-2. Open any vault file ending in `.sqlite`, `.sqlite3`, or `.db`
-3. Obsidian will open it in the custom SQLite database browser view
-4. Use the toolbar to switch tables, inspect schema, run read-only SQL, copy results as Markdown, or export CSV
+You can also open a database file via the command palette: **Open current SQLite file in database browser**.
 
 ## sqlite-query Blocks
 
-In reading view, the plugin also renders fenced `sqlite-query` blocks against a vault-relative SQLite source.
+Embed a live database query in any note using a fenced `sqlite-query` block. Blocks render in **reading view** only.
 
-Example:
+### Basic syntax
 
+````markdown
 ```sqlite-query
-source: Assets/Data/infra.sqlite
-view: table
-refresh: manual
+source: Assets/data.sqlite
 sql: |
-  SELECT hostname, role, ip_address
-  FROM servers
-  ORDER BY hostname;
+  SELECT name, population
+  FROM cities
+  ORDER BY population DESC
 ```
+````
 
-Supported fields:
+### All fields
 
-- `source`: vault-relative path to a `.sqlite`, `.sqlite3`, or `.db` file
-- `view`: `table`, `list`, or `value`
-- `refresh`: currently `manual`
-- `sql`: multiline SQL block
+| Field | Required | Default | Description |
+|-------|----------|---------|-------------|
+| `source` | Yes | — | Path to the database file (see [Path resolution](#path-resolution)) |
+| `sql` | Yes | — | The SQL query to execute (must be a `SELECT` or `WITH … SELECT`) |
+| `view` | No | `table` | Display mode: `table`, `list`, or `value` |
+| `refresh` | No | `manual` | Refresh behaviour — currently only `manual` is supported |
 
-Notes:
+### Path resolution
 
-- blocks render in reading view
-- the same read-only SQL validation rules are used as in the database browser
-- rendered blocks support `Refresh` and `Embed`
-- `Embed` replaces the live block with a static markdown snapshot and embedded timestamp metadata
+- **Vault-root path**: prefix with `/` — the leading slash is stripped and the path is resolved from the vault root.
+  ```
+  source: /Assets/databases/inventory.sqlite
+  ```
+- **Note-relative path**: no leading slash — resolved relative to the folder containing the note.
+  ```
+  source: ../data/inventory.sqlite
+  ```
+
+### View modes
+
+**`table`** (default) — renders a standard grid, one row per database row.
+
+````markdown
+```sqlite-query
+source: /data/shop.sqlite
+view: table
+sql: |
+  SELECT product, price, stock
+  FROM inventory
+  LIMIT 10
+```
+````
+
+**`list`** — renders each row as a vertical key–value list. Useful when rows have many columns or when column names are meaningful labels.
+
+````markdown
+```sqlite-query
+source: /data/shop.sqlite
+view: list
+sql: |
+  SELECT *
+  FROM products
+  WHERE id = 42
+```
+````
+
+**`value`** — renders only the first cell of the first row as plain text. Useful for embedding a single computed value inline.
+
+````markdown
+```sqlite-query
+source: /data/shop.sqlite
+view: value
+sql: |
+  SELECT COUNT(*) FROM orders WHERE status = 'pending'
+```
+````
+
+### Refresh and Embed buttons
+
+Each rendered block has two action buttons in its header:
+
+- **Refresh** — re-runs the query against the current state of the database file on disk.
+- **Embed** — replaces the live `sqlite-query` block with a static Markdown snapshot. The snapshot includes a timestamp and a frozen copy of the result as a Markdown table, making it safe to share or archive without requiring the database file.
+
+### SQL rules
+
+The plugin enforces read-only SQL. A query is accepted only if it:
+
+- starts with `SELECT` or `WITH … SELECT`
+- is a single statement (no semicolons)
+- contains none of the following keywords outside of quoted identifiers or string literals: `INSERT`, `UPDATE`, `DELETE`, `REPLACE`, `CREATE`, `ALTER`, `DROP`, `ATTACH`, `DETACH`, `PRAGMA`, `VACUUM`, `REINDEX`, `ANALYZE`, `BEGIN`, `COMMIT`, `ROLLBACK`, `SAVEPOINT`, `RELEASE`
+
+Keywords that appear inside quoted identifiers (e.g. `"delete_log"`) or string literals (e.g. `WHERE action = 'drop'`) are permitted.
+
+### Multiple blocks pointing to the same database
+
+When a note contains several `sqlite-query` blocks referencing the same database file, all blocks share a single in-memory database session opened on first render. The session is closed automatically once all blocks on the page have finished rendering, so the file is only read from disk once per render cycle.
 
 ## Settings
 
-The settings tab exposes desktop-first limits for:
+Open **Settings → SQLite Plugin** to configure:
 
-- default table preview row limit
-- maximum rendered rows for custom queries and `sqlite-query` blocks
+| Setting | Default | Description |
+|---------|---------|-------------|
+| Preview row limit | 100 | Maximum rows shown when browsing a table in the database view |
+| Max query result rows | 500 | Maximum rows returned by custom queries and `sqlite-query` blocks |
 
-The plugin also remembers the last selected table for each database file.
+The plugin remembers the last selected table for each database file across sessions.
+
+## Technical notes
+
+**Why sql.js?**  
+The plugin uses [sql.js](https://github.com/sql-js/sql.js) (SQLite compiled to WebAssembly) rather than native bindings like `better-sqlite3`. This avoids native Node/Electron rebuild requirements inside Obsidian's desktop runtime and bundles cleanly with a single WASM sidecar (`assets/sql-wasm.wasm`).
+
+**Read-only by design**  
+The database file is read into memory as a `Uint8Array` and opened as an in-memory SQLite database. No changes are ever written back to disk. Row caps (configurable in settings) limit memory use from large result sets.
+
+**Architecture**  
+See [ARCHITECTURE.md](./ARCHITECTURE.md) for module boundaries, data flow, and testing scope.
