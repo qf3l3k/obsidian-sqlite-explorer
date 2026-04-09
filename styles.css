@@ -306,6 +306,28 @@
   background: color-mix(in srgb, var(--interactive-hover) 14%, transparent);
 }
 
+/* Sortable column headers */
+.sqlite-th-sortable {
+  cursor: pointer;
+}
+
+.sqlite-th-sortable:hover {
+  color: var(--text-normal);
+}
+
+.sqlite-th-label {
+  margin-right: 2px;
+}
+
+.sqlite-sort-icon {
+  color: var(--text-faint);
+  font-size: 10px;
+}
+
+.sqlite-sort-icon-active {
+  color: var(--text-accent);
+}
+
 /* NULL cells */
 .sqlite-cell-null {
   vertical-align: middle;
