@@ -25,14 +25,6 @@
   border-bottom: 1px solid var(--background-modifier-border);
 }
 
-.sqlite-meta-bar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  min-height: 20px;
-}
-
 .sqlite-toolbar {
   display: flex;
   align-items: center;
@@ -44,7 +36,7 @@
 .sqlite-file-name {
   color: var(--text-muted);
   font-size: var(--font-ui-smaller);
-  min-width: 160px;
+  white-space: nowrap;
 }
 
 .sqlite-toolbar-group {
@@ -108,12 +100,14 @@
   white-space: nowrap;
 }
 
-.sqlite-schema-toggle {
+.sqlite-toggle {
   white-space: nowrap;
 }
 
-.sqlite-query-toggle {
-  white-space: nowrap;
+.sqlite-toggle-active {
+  background: color-mix(in srgb, var(--interactive-accent) 15%, transparent);
+  color: var(--text-accent);
+  border-color: color-mix(in srgb, var(--interactive-accent) 40%, transparent);
 }
 
 .sqlite-body {
@@ -233,14 +227,14 @@
   font-weight: 600;
 }
 
-.sqlite-result-meta {
+.sqlite-result-right {
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
 }
 
-.sqlite-result-actions {
+.sqlite-result-meta {
   display: flex;
   align-items: center;
   gap: 8px;

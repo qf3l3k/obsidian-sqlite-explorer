@@ -109,8 +109,7 @@ export class SqliteDatabaseView extends FileView {
     }
 
     const chrome = contentEl.createDiv({ cls: "sqlite-chrome" });
-    this.renderMetaBar(chrome, tables.length);
-    const { copyButton, exportButton } = this.renderToolbar(chrome, tables);
+    this.renderToolbar(chrome, tables);
 
     const body = contentEl.createDiv({ cls: "sqlite-body" });
 
@@ -154,7 +153,7 @@ export class SqliteDatabaseView extends FileView {
       renderSchemaPanel(body, schema);
     }
 
-    this.renderResultHeader(body, result);
+    const { copyButton, exportButton } = this.renderResultHeader(body, result);
 
     copyButton.onclick = async () => {
       try {
@@ -190,39 +189,33 @@ export class SqliteDatabaseView extends FileView {
       : tables[0] ?? null;
   }
 
-  private renderMetaBar(chrome: HTMLElement, tableCount: number): void {
-    const metaBar = chrome.createDiv({ cls: "sqlite-meta-bar" });
-    metaBar.createEl("div", {
+  // Single toolbar row: file meta (name + table count) + table selector on
+  // the left; Refresh + stable Schema/Query toggles on the right.
+  // Copy and Export live in the result header instead, closer to the data.
+  private renderToolbar(chrome: HTMLElement, tables: string[]): void {
+    const toolbar = chrome.createDiv({ cls: "sqlite-toolbar" });
+    const leftGroup = toolbar.createDiv({ cls: "sqlite-toolbar-group sqlite-toolbar-group-grow" });
+
+    // File meta — folded from the old separate meta bar row
+    leftGroup.createEl("span", {
       text: this.file?.name ?? "",
       cls: "sqlite-file-name"
     });
-    const pill = metaBar.createDiv({ cls: "sqlite-meta-pill" });
+    const pill = leftGroup.createDiv({ cls: "sqlite-meta-pill" });
     pill.createEl("span", { text: "Tables", cls: "sqlite-meta-pill-label" });
-    pill.createEl("span", { text: String(tableCount), cls: "sqlite-meta-pill-value" });
-  }
+    pill.createEl("span", { text: String(tables.length), cls: "sqlite-meta-pill-value" });
 
-  // Renders the toolbar and returns the Copy and Export buttons so their
-  // onclick handlers can be wired once the current result is known.
-  private renderToolbar(
-    chrome: HTMLElement,
-    tables: string[]
-  ): { copyButton: HTMLButtonElement; exportButton: HTMLButtonElement } {
-    const toolbar = chrome.createDiv({ cls: "sqlite-toolbar" });
-    const leftTools = toolbar.createDiv({ cls: "sqlite-toolbar-group sqlite-toolbar-group-grow" });
-
-    const selectorWrap = leftTools.createDiv({ cls: "sqlite-selector-wrap" });
+    // Table selector
+    const selectorWrap = leftGroup.createDiv({ cls: "sqlite-selector-wrap" });
     selectorWrap.setAttr("title", "Choose which table to preview.");
     selectorWrap.createEl("span", { text: "Table", cls: "sqlite-label" });
-
     const selectorField = selectorWrap.createDiv({ cls: "sqlite-selector-field" });
     const selector = selectorField.createEl("select", { cls: "sqlite-selector" });
     selector.disabled = tables.length === 0;
-
     for (const tableName of tables) {
       const option = selector.createEl("option", { text: tableName, value: tableName });
       option.selected = tableName === this.selectedTable;
     }
-
     selector.onchange = async () => {
       this.selectedTable = selector.value || null;
       this.queryText = this.selectedTable ? this.buildDefaultQuery(this.selectedTable) : "";
@@ -236,27 +229,30 @@ export class SqliteDatabaseView extends FileView {
     };
     selectorField.createEl("span", { text: "▾", cls: "sqlite-selector-chevron" });
 
-    const rightTools = toolbar.createDiv({ cls: "sqlite-toolbar-group" });
+    // View controls — Refresh + stable-label toggles with active state
+    const rightGroup = toolbar.createDiv({ cls: "sqlite-toolbar-group" });
 
-    const refreshButton = rightTools.createEl("button", { text: "Refresh", cls: "sqlite-refresh" });
+    const refreshButton = rightGroup.createEl("button", { text: "Refresh", cls: "sqlite-refresh" });
     refreshButton.setAttr("title", "Reload the current database file from disk.");
     refreshButton.onclick = async () => { await this.refresh(); };
 
-    const schemaButton = rightTools.createEl("button", {
-      text: this.isSchemaVisible ? "Hide Schema" : "Show Schema",
-      cls: "sqlite-schema-toggle"
+    const schemaButton = rightGroup.createEl("button", {
+      text: "Schema",
+      cls: this.isSchemaVisible ? "sqlite-toggle sqlite-toggle-active" : "sqlite-toggle"
     });
     schemaButton.setAttr("title", "Toggle schema details for the selected table.");
+    schemaButton.setAttr("aria-pressed", String(this.isSchemaVisible));
     schemaButton.onclick = async () => {
       this.isSchemaVisible = !this.isSchemaVisible;
       await this.renderLoadedState();
     };
 
-    const queryButton = rightTools.createEl("button", {
-      text: this.isQueryRunnerVisible ? "Hide Query" : "Show Query",
-      cls: "sqlite-query-toggle"
+    const queryButton = rightGroup.createEl("button", {
+      text: "Query",
+      cls: this.isQueryRunnerVisible ? "sqlite-toggle sqlite-toggle-active" : "sqlite-toggle"
     });
-    queryButton.setAttr("title", "Toggle the read-only SQL runner.");
+    queryButton.setAttr("title", "Toggle the read-only SQL runner. Run queries with Cmd+Enter.");
+    queryButton.setAttr("aria-pressed", String(this.isQueryRunnerVisible));
     queryButton.onclick = async () => {
       this.isQueryRunnerVisible = !this.isQueryRunnerVisible;
       if (!this.queryText && this.selectedTable) {
@@ -264,14 +260,6 @@ export class SqliteDatabaseView extends FileView {
       }
       await this.renderLoadedState();
     };
-
-    const copyButton = rightTools.createEl("button", { text: "Copy Markdown", cls: "sqlite-result-action" });
-    copyButton.setAttr("title", "Copy the currently displayed result as a Markdown table.");
-
-    const exportButton = rightTools.createEl("button", { text: "Export CSV", cls: "sqlite-result-action" });
-    exportButton.setAttr("title", "Export the current result into a CSV file inside the vault.");
-
-    return { copyButton, exportButton };
   }
 
   private renderActiveQuery(chrome: HTMLElement, result: QueryResult | TablePreview): void {
@@ -287,22 +275,38 @@ export class SqliteDatabaseView extends FileView {
     activeQuery.createEl("pre", { text: result.sql, cls: "sqlite-query" });
   }
 
-  private renderResultHeader(body: HTMLElement, result: QueryResult | TablePreview): void {
+  // Renders the result header and returns the Copy and Export buttons so their
+  // onclick handlers can be wired once the current result is known.
+  private renderResultHeader(
+    body: HTMLElement,
+    result: QueryResult | TablePreview
+  ): { copyButton: HTMLButtonElement; exportButton: HTMLButtonElement } {
     const resultHeader = body.createDiv({ cls: "sqlite-result-header" });
-    resultHeader.createEl("div", { text: "Table", cls: "sqlite-result-title" });
 
-    const resultMeta = resultHeader.createDiv({ cls: "sqlite-result-meta" });
+    // Title reflects what is currently shown — table name or custom query
+    resultHeader.createEl("div", {
+      text: this.queryResult ? "Custom query" : this.selectedTable ?? "Table",
+      cls: "sqlite-result-title"
+    });
+
+    const resultRight = resultHeader.createDiv({ cls: "sqlite-result-right" });
+
+    const resultMeta = resultRight.createDiv({ cls: "sqlite-result-meta" });
     resultMeta.createEl("span", {
       text: result.truncated ? `${result.rows.length}+ results` : `${result.rows.length} results`,
       cls: "sqlite-result-count"
     });
-    resultMeta.createEl("span", {
-      text: this.queryResult ? "Custom query" : this.selectedTable ?? "",
-      cls: "sqlite-result-context"
-    });
     if (result.truncated) {
       resultMeta.createEl("span", { text: "limited by max result size", cls: "sqlite-result-context" });
     }
+
+    const copyButton = resultRight.createEl("button", { text: "Copy Markdown", cls: "sqlite-result-action" });
+    copyButton.setAttr("title", "Copy the currently displayed result as a Markdown table.");
+
+    const exportButton = resultRight.createEl("button", { text: "Export CSV", cls: "sqlite-result-action" });
+    exportButton.setAttr("title", "Export the current result into a CSV file inside the vault.");
+
+    return { copyButton, exportButton };
   }
 
   private renderResultGrid(body: HTMLElement, result: QueryResult | TablePreview, columnTypes: Map<string, string> = new Map()): void {
