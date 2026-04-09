@@ -35,14 +35,14 @@ function toMarkdownTable(result: QueryResult): string {
   }
 
   for (const row of result.rows) {
-    lines.push(`| ${row.map((value) => escapeMarkdownCell(formatCell(value))).join(" | ")} |`);
+    lines.push(`| ${row.map((value) => escapeMarkdownCell(formatCellAsText(value))).join(" | ")} |`);
   }
 
   return lines.join("\n");
 }
 
 function toCsv(result: QueryResult): string {
-  const rows = [result.columns, ...result.rows.map((row) => row.map((value) => formatCell(value)))];
+  const rows = [result.columns, ...result.rows.map((row) => row.map((value) => formatCellAsText(value)))];
   return rows.map((row) => row.map(escapeCsvCell).join(",")).join("\n");
 }
 
@@ -70,7 +70,11 @@ async function getUniqueVaultPath(app: App, candidate: string): Promise<string> 
   return `${base}-${counter}${ext}`;
 }
 
-function formatCell(value: unknown): string {
+/**
+ * Formats a cell value as plain text for export and embedding.
+ * Exported so that other modules (embed, copy) can share this representation.
+ */
+export function formatCellAsText(value: unknown): string {
   if (value === null || value === undefined) {
     return "";
   }

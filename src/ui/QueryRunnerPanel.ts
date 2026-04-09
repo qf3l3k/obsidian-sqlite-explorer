@@ -31,12 +31,19 @@ export function renderQueryRunnerPanel(
   textarea.oninput = () => {
     onChange(textarea.value);
   };
+  textarea.onkeydown = (event) => {
+    if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+      event.preventDefault();
+      void onRun();
+    }
+  };
 
   const actions = panel.createDiv({ cls: "sqlite-query-runner-actions" });
   const runButton = actions.createEl("button", {
     text: "Run",
     cls: "sqlite-query-run"
   });
+  runButton.setAttr("title", "Run query (Cmd+Enter / Ctrl+Enter)");
   runButton.onclick = async () => {
     await onRun();
   };
@@ -49,15 +56,15 @@ export function renderQueryRunnerPanel(
     await onReset();
   };
 
-  panel.createEl("p", {
-    text: "Allowed: a single SELECT statement, or WITH leading to SELECT.",
-    cls: "sqlite-muted"
-  });
-
   if (error) {
     panel.createEl("p", {
       text: error,
       cls: "sqlite-query-error"
     });
   }
+
+  panel.createEl("p", {
+    text: "Allowed: a single SELECT statement, or WITH leading to SELECT. Run with Cmd+Enter.",
+    cls: "sqlite-muted"
+  });
 }
