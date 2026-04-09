@@ -49,3 +49,37 @@ test("strips comments before validating", () => {
 
   assert.match(result.normalizedSql, /SELECT \*/i);
 });
+
+test("accepts double-quoted identifier containing a blocked keyword", () => {
+  const result = validateReadOnlySql(`SELECT * FROM "delete"`);
+  assert.match(result.normalizedSql, /FROM "delete"/);
+});
+
+test("accepts backtick-quoted identifier containing a blocked keyword", () => {
+  const result = validateReadOnlySql("SELECT * FROM `update`");
+  assert.match(result.normalizedSql, /FROM `update`/);
+});
+
+test("accepts string literal containing a blocked keyword", () => {
+  const result = validateReadOnlySql(`SELECT * FROM t WHERE action = 'drop'`);
+  assert.match(result.normalizedSql, /action = 'drop'/);
+});
+
+test("accepts string literal containing a semicolon", () => {
+  const result = validateReadOnlySql(`SELECT * FROM t WHERE note = 'hello; world'`);
+  assert.match(result.normalizedSql, /note = 'hello; world'/);
+});
+
+test("still rejects a real blocked keyword outside quotes", () => {
+  assert.throws(
+    () => validateReadOnlySql(`SELECT * FROM t WHERE 'safe' = 'safe' AND 1=1; DROP TABLE t`),
+    /single SQL statement/i
+  );
+});
+
+test("still rejects DROP outside any quotes", () => {
+  assert.throws(
+    () => validateReadOnlySql(`SELECT * FROM t UNION ALL SELECT * FROM (DROP TABLE t)`),
+    /blocked SQL keyword/i
+  );
+});

@@ -5,6 +5,8 @@ import { renderQueryResult } from "../ui/QueryResultRenderer";
 import { embedSqliteQuerySnapshot } from "./sqliteQueryEmbed";
 
 export class SqliteQueryBlockRenderer extends MarkdownRenderChild {
+  private cancelled = false;
+
   constructor(
     containerEl: HTMLElement,
     private readonly plugin: SqlitePlugin,
@@ -18,37 +20,55 @@ export class SqliteQueryBlockRenderer extends MarkdownRenderChild {
     void this.render();
   }
 
+  override onunload(): void {
+    this.cancelled = true;
+    super.onunload();
+  }
+
   async render(): Promise<void> {
+    // Guard against the refresh button being clicked after the component unloads.
+    if (this.cancelled) return;
+
     this.containerEl.empty();
-    this.containerEl.addClass("sqlite-poc-block");
+    this.containerEl.addClass("sqlite-block");
 
     try {
       const block = parseSqliteQueryBlock(this.rawSource);
       const resolvedSource = this.resolveSource(block.source);
-      const header = this.containerEl.createDiv({ cls: "sqlite-poc-block-header" });
+      const header = this.containerEl.createDiv({ cls: "sqlite-block-header" });
       header.createEl("span", {
         text: resolvedSource,
-        cls: "sqlite-poc-block-source"
+        cls: "sqlite-block-source"
       });
       header.createEl("span", {
         text: block.view,
-        cls: "sqlite-poc-meta-pill"
+        cls: "sqlite-meta-pill"
       });
 
       const refreshButton = header.createEl("button", {
         text: "Refresh",
-        cls: "sqlite-poc-block-refresh"
+        cls: "sqlite-block-refresh"
       });
       refreshButton.onclick = async () => {
         await this.render();
       };
 
-      const session = await this.plugin.openSessionForPath(resolvedSource);
+      // Acquiring the session reads the database file from disk — this is the
+      // only await in render(), so it is the only point where onunload() can
+      // fire and set cancelled while we are suspended. The registry shares one
+      // open session across all blocks that reference the same database file.
+      const session = await this.plugin.sessionRegistry.acquire(resolvedSource);
+
+      if (this.cancelled) {
+        this.plugin.sessionRegistry.release(resolvedSource);
+        return;
+      }
+
       try {
         const result = session.runReadOnlyQuery(block.sql, this.plugin.settings.maxQueryResultRows);
         const embedButton = header.createEl("button", {
           text: "Embed",
-          cls: "sqlite-poc-block-embed"
+          cls: "sqlite-block-embed"
         });
         embedButton.onclick = async () => {
           try {
@@ -71,22 +91,23 @@ export class SqliteQueryBlockRenderer extends MarkdownRenderChild {
           }
         };
 
-        const body = this.containerEl.createDiv({ cls: "sqlite-poc-block-body" });
+        const body = this.containerEl.createDiv({ cls: "sqlite-block-body" });
         if (result.truncated) {
           body.createEl("p", {
-            text: `Showing first ${result.rows.length} rows out of ${result.totalRows}. Increase the max query result rows setting to render more.`,
-            cls: "sqlite-poc-muted sqlite-poc-block-note"
+            text: `Showing first ${result.rows.length} rows. Increase the max query result rows setting to render more.`,
+            cls: "sqlite-muted sqlite-block-note"
           });
         }
         renderQueryResult(body, result, block.view);
       } finally {
-        session.close();
+        this.plugin.sessionRegistry.release(resolvedSource);
       }
     } catch (error) {
+      if (this.cancelled) return;
       const message = error instanceof Error ? error.message : String(error);
       this.containerEl.createEl("div", {
         text: message,
-        cls: "sqlite-poc-query-error"
+        cls: "sqlite-query-error"
       });
     }
   }

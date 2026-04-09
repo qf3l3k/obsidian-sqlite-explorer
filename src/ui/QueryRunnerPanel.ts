@@ -10,19 +10,19 @@ export function renderQueryRunnerPanel(
   container: HTMLElement,
   { sql, error, onChange, onRun, onReset }: QueryRunnerPanelOptions
 ): void {
-  const panel = container.createDiv({ cls: "sqlite-poc-query-runner" });
-  const header = panel.createDiv({ cls: "sqlite-poc-query-runner-header" });
+  const panel = container.createDiv({ cls: "sqlite-query-runner" });
+  const header = panel.createDiv({ cls: "sqlite-query-runner-header" });
   header.createEl("h4", {
     text: "Query Runner",
-    cls: "sqlite-poc-query-runner-title"
+    cls: "sqlite-query-runner-title"
   });
   header.createEl("span", {
     text: "Read-only",
-    cls: "sqlite-poc-query-runner-badge"
+    cls: "sqlite-query-runner-badge"
   });
 
   const textarea = panel.createEl("textarea", {
-    cls: "sqlite-poc-query-editor"
+    cls: "sqlite-query-editor"
   });
   textarea.value = sql;
   textarea.rows = 6;
@@ -32,10 +32,10 @@ export function renderQueryRunnerPanel(
     onChange(textarea.value);
   };
 
-  const actions = panel.createDiv({ cls: "sqlite-poc-query-runner-actions" });
+  const actions = panel.createDiv({ cls: "sqlite-query-runner-actions" });
   const runButton = actions.createEl("button", {
     text: "Run",
-    cls: "sqlite-poc-query-run"
+    cls: "sqlite-query-run"
   });
   runButton.onclick = async () => {
     await onRun();
@@ -43,7 +43,7 @@ export function renderQueryRunnerPanel(
 
   const resetButton = actions.createEl("button", {
     text: "Reset",
-    cls: "sqlite-poc-query-reset"
+    cls: "sqlite-query-reset"
   });
   resetButton.onclick = async () => {
     await onReset();
@@ -51,13 +51,13 @@ export function renderQueryRunnerPanel(
 
   panel.createEl("p", {
     text: "Allowed: a single SELECT statement, or WITH leading to SELECT.",
-    cls: "sqlite-poc-muted"
+    cls: "sqlite-muted"
   });
 
   if (error) {
     panel.createEl("p", {
       text: error,
-      cls: "sqlite-poc-query-error"
+      cls: "sqlite-query-error"
     });
   }
 }
