@@ -2,6 +2,25 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.4.0] - 2026-04-09
+
+### Added
+
+- **Column type hints** — each column header in the result grid now shows the SQLite declared type (e.g. `integer`, `text`) as a small muted label below the column name. The schema is fetched once per render and shared with the schema panel, so no extra query is issued.
+- **Cmd+Enter / Ctrl+Enter** keyboard shortcut runs the query in the query runner. The Run button tooltip and the hint text below the editor are updated to mention the shortcut.
+- **Sticky first column** — the first column remains visible when scrolling a wide table horizontally. The hover highlight is blended against the solid background so it appears correctly over the sticky cell.
+
+### Changed
+
+- Query runner error message is now shown immediately below the Run/Reset buttons, above the "Allowed: SELECT…" hint line, so errors are easier to spot.
+- `formatCellAsText` extracted from `exportHelpers.ts` and reused in `sqliteQueryEmbed.ts`, removing a duplicate private function.
+
+### Fixed
+
+- Client-side column sorting: clicking a column header sorts the currently loaded rows by that column. A second click reverses the direction; `NULL` values always sort last. Sort resets when switching tables or running a new query.
+- Type-aware cell rendering: `NULL` values show a `null` badge, `BLOB` values show a size badge, and numeric values are right-aligned with tabular-nums font. The database browser now uses the same `renderCell` helper as embedded query blocks.
+- Table row height, column separators, and `max-width` clamping tightened to match a denser Bases-style layout.
+
 ## [0.3.0] - 2026-04-09
 
 ### Fixed
