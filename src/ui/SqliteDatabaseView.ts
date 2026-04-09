@@ -147,8 +147,11 @@ export class SqliteDatabaseView extends FileView {
       });
     }
 
+    const schema = session.inspectTableSchema(this.selectedTable);
+    const columnTypes = new Map(schema.columns.map((col) => [col.name, col.type]));
+
     if (this.isSchemaVisible) {
-      renderSchemaPanel(body, session.inspectTableSchema(this.selectedTable));
+      renderSchemaPanel(body, schema);
     }
 
     this.renderResultHeader(body, result);
@@ -176,7 +179,7 @@ export class SqliteDatabaseView extends FileView {
       }
     };
 
-    this.renderResultGrid(body, result);
+    this.renderResultGrid(body, result, columnTypes);
   }
 
   // Picks the current table from the available list, falling back to the
@@ -302,7 +305,7 @@ export class SqliteDatabaseView extends FileView {
     }
   }
 
-  private renderResultGrid(body: HTMLElement, result: QueryResult | TablePreview): void {
+  private renderResultGrid(body: HTMLElement, result: QueryResult | TablePreview, columnTypes: Map<string, string> = new Map()): void {
     const gridWrap = body.createDiv({ cls: "sqlite-grid-wrap" });
     const table = gridWrap.createEl("table", { cls: "sqlite-table" });
     const thead = table.createEl("thead");
@@ -310,10 +313,17 @@ export class SqliteDatabaseView extends FileView {
 
     for (const column of result.columns) {
       const th = headRow.createEl("th", { cls: "sqlite-th-sortable" });
-      th.createEl("span", { text: column, cls: "sqlite-th-label" });
+      const thWrap = th.createDiv({ cls: "sqlite-th-wrap" });
+      const thLabels = thWrap.createDiv({ cls: "sqlite-th-labels" });
+      thLabels.createEl("span", { text: column, cls: "sqlite-th-label" });
+
+      const colType = columnTypes.get(column);
+      if (colType) {
+        thLabels.createEl("span", { text: colType.toLowerCase(), cls: "sqlite-th-type" });
+      }
 
       const isActive = this.sortColumn === column;
-      th.createEl("span", {
+      thWrap.createEl("span", {
         text: isActive ? (this.sortDirection === "asc" ? "↑" : "↓") : "↕",
         cls: isActive ? "sqlite-sort-icon sqlite-sort-icon-active" : "sqlite-sort-icon",
       });

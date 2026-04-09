@@ -2,6 +2,7 @@ import { TFile, normalizePath } from "obsidian";
 import type { App, MarkdownSectionInformation } from "obsidian";
 import type { QueryResult } from "../sqlite/SqliteService";
 import type { SqliteQueryBlock } from "./sqliteQueryBlockParser";
+import { formatCellAsText } from "../ui/exportHelpers";
 
 export async function embedSqliteQuerySnapshot(
   app: App,
@@ -68,7 +69,7 @@ function renderTable(result: QueryResult): string {
   }
 
   for (const row of result.rows) {
-    lines.push(`| ${row.map((value) => escapeMarkdownTableCell(formatCell(value))).join(" | ")} |`);
+    lines.push(`| ${row.map((value) => escapeMarkdownTableCell(formatCellAsText(value))).join(" | ")} |`);
   }
 
   return lines.join("\n");
@@ -83,7 +84,7 @@ function renderList(result: QueryResult): string {
     .map((row) => {
       const lines = ["-"];
       for (let index = 0; index < result.columns.length; index++) {
-        lines.push(`  - **${result.columns[index]}**: ${formatCell(row[index])}`);
+        lines.push(`  - **${result.columns[index]}**: ${formatCellAsText(row[index])}`);
       }
       return lines.join("\n");
     })
@@ -95,7 +96,7 @@ function renderValue(result: QueryResult): string {
     return "_No value returned._";
   }
 
-  return `**${formatCell(result.rows[0][0])}**`;
+  return `**${formatCellAsText(result.rows[0][0])}**`;
 }
 
 function replaceSection(content: string, section: MarkdownSectionInformation, replacement: string): string {
@@ -121,18 +122,6 @@ function replaceSection(content: string, section: MarkdownSectionInformation, re
   }
 
   throw new Error("Could not map the rendered sqlite-query block back to the note source.");
-}
-
-function formatCell(value: unknown): string {
-  if (value === null || value === undefined) {
-    return "";
-  }
-
-  if (value instanceof Uint8Array) {
-    return `<blob ${value.byteLength} bytes>`;
-  }
-
-  return String(value);
 }
 
 function escapeMarkdownTableCell(value: string): string {
