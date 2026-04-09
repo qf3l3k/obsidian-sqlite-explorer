@@ -238,7 +238,7 @@ export class SqliteDatabaseView extends FileView {
 
     const schemaButton = rightGroup.createEl("button", {
       text: "Schema",
-      cls: this.isSchemaVisible ? "sqlite-toggle sqlite-toggle-active" : "sqlite-toggle"
+      cls: this.isSchemaVisible ? "sqlite-toggle mod-cta" : "sqlite-toggle"
     });
     schemaButton.setAttr("title", "Toggle schema details for the selected table.");
     schemaButton.setAttr("aria-pressed", String(this.isSchemaVisible));
@@ -249,7 +249,7 @@ export class SqliteDatabaseView extends FileView {
 
     const queryButton = rightGroup.createEl("button", {
       text: "Query",
-      cls: this.isQueryRunnerVisible ? "sqlite-toggle sqlite-toggle-active" : "sqlite-toggle"
+      cls: this.isQueryRunnerVisible ? "sqlite-toggle mod-cta" : "sqlite-toggle"
     });
     queryButton.setAttr("title", "Toggle the read-only SQL runner. Run queries with Cmd+Enter.");
     queryButton.setAttr("aria-pressed", String(this.isQueryRunnerVisible));
