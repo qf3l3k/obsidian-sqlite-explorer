@@ -5,6 +5,8 @@ import { renderQueryResult } from "../ui/QueryResultRenderer";
 import { embedSqliteQuerySnapshot } from "./sqliteQueryEmbed";
 
 export class SqliteQueryBlockRenderer extends MarkdownRenderChild {
+  private cancelled = false;
+
   constructor(
     containerEl: HTMLElement,
     private readonly plugin: SqlitePlugin,
@@ -18,7 +20,15 @@ export class SqliteQueryBlockRenderer extends MarkdownRenderChild {
     void this.render();
   }
 
+  override onunload(): void {
+    this.cancelled = true;
+    super.onunload();
+  }
+
   async render(): Promise<void> {
+    // Guard against the refresh button being clicked after the component unloads.
+    if (this.cancelled) return;
+
     this.containerEl.empty();
     this.containerEl.addClass("sqlite-poc-block");
 
@@ -43,7 +53,16 @@ export class SqliteQueryBlockRenderer extends MarkdownRenderChild {
         await this.render();
       };
 
+      // Opening the session reads the database file from disk — this is the
+      // only await in render(), so it is the only point where onunload() can
+      // fire and set cancelled while we are suspended.
       const session = await this.plugin.openSessionForPath(resolvedSource);
+
+      if (this.cancelled) {
+        session.close();
+        return;
+      }
+
       try {
         const result = session.runReadOnlyQuery(block.sql, this.plugin.settings.maxQueryResultRows);
         const embedButton = header.createEl("button", {
@@ -83,6 +102,7 @@ export class SqliteQueryBlockRenderer extends MarkdownRenderChild {
         session.close();
       }
     } catch (error) {
+      if (this.cancelled) return;
       const message = error instanceof Error ? error.message : String(error);
       this.containerEl.createEl("div", {
         text: message,
