@@ -222,7 +222,7 @@ export class SqliteService {
     const adapter = this.vault.adapter;
 
     if (!(adapter instanceof FileSystemAdapter)) {
-      throw new Error("This proof of concept requires the desktop file system adapter.");
+      throw new Error("This plugin requires the desktop file system adapter.");
     }
 
     const basePath = adapter.getBasePath();
