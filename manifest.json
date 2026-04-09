@@ -1,7 +1,7 @@
 {
   "id": "sqlite-plugin",
   "name": "SQLite Plugin",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "minAppVersion": "1.8.3",
   "description": "Open a SQLite database from a vault path, list user tables, and preview rows.",
   "author": "qf3l3k",

@@ -5,6 +5,7 @@ import type { QueryResult, SqliteDatabaseSession, TablePreview } from "../sqlite
 import { copyResultAsMarkdownTable, exportResultAsCsv } from "./exportHelpers";
 import { renderSchemaPanel } from "./SchemaPanel";
 import { renderQueryRunnerPanel } from "./QueryRunnerPanel";
+import { renderCell } from "./QueryResultRenderer";
 
 export class SqliteDatabaseView extends FileView {
   private session: SqliteDatabaseSession | null = null;
@@ -14,6 +15,8 @@ export class SqliteDatabaseView extends FileView {
   private queryText = "";
   private queryError: string | null = null;
   private queryResult: QueryResult | null = null;
+  private sortColumn: string | null = null;
+  private sortDirection: "asc" | "desc" = "asc";
 
   constructor(leaf: WorkspaceLeaf, private readonly plugin: SqlitePlugin) {
     super(leaf);
@@ -144,8 +147,11 @@ export class SqliteDatabaseView extends FileView {
       });
     }
 
+    const schema = session.inspectTableSchema(this.selectedTable);
+    const columnTypes = new Map(schema.columns.map((col) => [col.name, col.type]));
+
     if (this.isSchemaVisible) {
-      renderSchemaPanel(body, session.inspectTableSchema(this.selectedTable));
+      renderSchemaPanel(body, schema);
     }
 
     this.renderResultHeader(body, result);
@@ -173,7 +179,7 @@ export class SqliteDatabaseView extends FileView {
       }
     };
 
-    this.renderResultGrid(body, result);
+    this.renderResultGrid(body, result, columnTypes);
   }
 
   // Picks the current table from the available list, falling back to the
@@ -222,6 +228,7 @@ export class SqliteDatabaseView extends FileView {
       this.queryText = this.selectedTable ? this.buildDefaultQuery(this.selectedTable) : "";
       this.queryError = null;
       this.queryResult = null;
+      this.sortColumn = null;
       if (this.file) {
         await this.plugin.setLastSelectedTable(this.file.path, this.selectedTable);
       }
@@ -298,14 +305,38 @@ export class SqliteDatabaseView extends FileView {
     }
   }
 
-  private renderResultGrid(body: HTMLElement, result: QueryResult | TablePreview): void {
+  private renderResultGrid(body: HTMLElement, result: QueryResult | TablePreview, columnTypes: Map<string, string> = new Map()): void {
     const gridWrap = body.createDiv({ cls: "sqlite-grid-wrap" });
     const table = gridWrap.createEl("table", { cls: "sqlite-table" });
     const thead = table.createEl("thead");
     const headRow = thead.createEl("tr");
 
     for (const column of result.columns) {
-      headRow.createEl("th", { text: column });
+      const th = headRow.createEl("th", { cls: "sqlite-th-sortable" });
+      const thWrap = th.createDiv({ cls: "sqlite-th-wrap" });
+      const thLabels = thWrap.createDiv({ cls: "sqlite-th-labels" });
+      thLabels.createEl("span", { text: column, cls: "sqlite-th-label" });
+
+      const colType = columnTypes.get(column);
+      if (colType) {
+        thLabels.createEl("span", { text: colType.toLowerCase(), cls: "sqlite-th-type" });
+      }
+
+      const isActive = this.sortColumn === column;
+      thWrap.createEl("span", {
+        text: isActive ? (this.sortDirection === "asc" ? "↑" : "↓") : "↕",
+        cls: isActive ? "sqlite-sort-icon sqlite-sort-icon-active" : "sqlite-sort-icon",
+      });
+
+      th.onclick = async () => {
+        if (this.sortColumn === column) {
+          this.sortDirection = this.sortDirection === "asc" ? "desc" : "asc";
+        } else {
+          this.sortColumn = column;
+          this.sortDirection = "asc";
+        }
+        await this.renderLoadedState();
+      };
     }
 
     const tbody = table.createEl("tbody");
@@ -322,12 +353,36 @@ export class SqliteDatabaseView extends FileView {
       return;
     }
 
-    for (const rowValues of result.rows) {
+    const rows = this.sortRows(result.rows, result.columns);
+    for (const rowValues of rows) {
       const row = tbody.createEl("tr");
       for (const value of rowValues) {
-        row.createEl("td", { text: this.formatCell(value) });
+        renderCell(row.createEl("td"), value);
       }
     }
+  }
+
+  private sortRows(rows: unknown[][], columns: string[]): unknown[][] {
+    if (!this.sortColumn) return rows;
+
+    const colIndex = columns.indexOf(this.sortColumn);
+    if (colIndex < 0) return rows;
+
+    return [...rows].sort((a, b) => {
+      const aVal = a[colIndex];
+      const bVal = b[colIndex];
+
+      // NULLs always sort last regardless of direction.
+      if (aVal === null || aVal === undefined) return 1;
+      if (bVal === null || bVal === undefined) return -1;
+
+      const cmp =
+        typeof aVal === "number" && typeof bVal === "number"
+          ? aVal - bVal
+          : String(aVal).localeCompare(String(bVal), undefined, { numeric: true, sensitivity: "base" });
+
+      return this.sortDirection === "desc" ? -cmp : cmp;
+    });
   }
 
   private async runQuery(): Promise<void> {
@@ -340,6 +395,7 @@ export class SqliteDatabaseView extends FileView {
     try {
       this.queryResult = this.session.runReadOnlyQuery(this.queryText, this.plugin.settings.maxQueryResultRows);
       this.queryError = null;
+      this.sortColumn = null;
     } catch (error) {
       this.queryResult = null;
       this.queryError = this.toMessage(error);
@@ -352,6 +408,7 @@ export class SqliteDatabaseView extends FileView {
     this.queryText = this.selectedTable ? this.buildDefaultQuery(this.selectedTable) : "";
     this.queryError = null;
     this.queryResult = null;
+    this.sortColumn = null;
     await this.renderLoadedState();
   }
 
@@ -371,16 +428,6 @@ export class SqliteDatabaseView extends FileView {
     const message = this.toMessage(error);
     await this.renderEmptyState(message);
     new Notice(message);
-  }
-
-  private formatCell(value: unknown): string {
-    if (value === null || value === undefined) {
-      return "";
-    }
-    if (value instanceof Uint8Array) {
-      return `<blob ${value.byteLength} bytes>`;
-    }
-    return String(value);
   }
 
   private toMessage(error: unknown): string {
