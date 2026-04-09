@@ -30,24 +30,24 @@ export class SqliteQueryBlockRenderer extends MarkdownRenderChild {
     if (this.cancelled) return;
 
     this.containerEl.empty();
-    this.containerEl.addClass("sqlite-poc-block");
+    this.containerEl.addClass("sqlite-block");
 
     try {
       const block = parseSqliteQueryBlock(this.rawSource);
       const resolvedSource = this.resolveSource(block.source);
-      const header = this.containerEl.createDiv({ cls: "sqlite-poc-block-header" });
+      const header = this.containerEl.createDiv({ cls: "sqlite-block-header" });
       header.createEl("span", {
         text: resolvedSource,
-        cls: "sqlite-poc-block-source"
+        cls: "sqlite-block-source"
       });
       header.createEl("span", {
         text: block.view,
-        cls: "sqlite-poc-meta-pill"
+        cls: "sqlite-meta-pill"
       });
 
       const refreshButton = header.createEl("button", {
         text: "Refresh",
-        cls: "sqlite-poc-block-refresh"
+        cls: "sqlite-block-refresh"
       });
       refreshButton.onclick = async () => {
         await this.render();
@@ -68,7 +68,7 @@ export class SqliteQueryBlockRenderer extends MarkdownRenderChild {
         const result = session.runReadOnlyQuery(block.sql, this.plugin.settings.maxQueryResultRows);
         const embedButton = header.createEl("button", {
           text: "Embed",
-          cls: "sqlite-poc-block-embed"
+          cls: "sqlite-block-embed"
         });
         embedButton.onclick = async () => {
           try {
@@ -91,11 +91,11 @@ export class SqliteQueryBlockRenderer extends MarkdownRenderChild {
           }
         };
 
-        const body = this.containerEl.createDiv({ cls: "sqlite-poc-block-body" });
+        const body = this.containerEl.createDiv({ cls: "sqlite-block-body" });
         if (result.truncated) {
           body.createEl("p", {
             text: `Showing first ${result.rows.length} rows. Increase the max query result rows setting to render more.`,
-            cls: "sqlite-poc-muted sqlite-poc-block-note"
+            cls: "sqlite-muted sqlite-block-note"
           });
         }
         renderQueryResult(body, result, block.view);
@@ -107,7 +107,7 @@ export class SqliteQueryBlockRenderer extends MarkdownRenderChild {
       const message = error instanceof Error ? error.message : String(error);
       this.containerEl.createEl("div", {
         text: message,
-        cls: "sqlite-poc-query-error"
+        cls: "sqlite-query-error"
       });
     }
   }

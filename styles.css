@@ -1,11 +1,11 @@
-.sqlite-poc-view {
+.sqlite-view {
   padding: 0;
   display: flex;
   flex-direction: column;
   height: 100%;
 }
 
-.sqlite-poc-root {
+.sqlite-root {
   display: flex;
   flex-direction: column;
   gap: 0;
@@ -13,7 +13,7 @@
   min-height: 0;
 }
 
-.sqlite-poc-chrome {
+.sqlite-chrome {
   position: sticky;
   top: 0;
   z-index: 2;
@@ -25,7 +25,7 @@
   border-bottom: 1px solid var(--background-modifier-border);
 }
 
-.sqlite-poc-meta-bar {
+.sqlite-meta-bar {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -33,7 +33,7 @@
   min-height: 20px;
 }
 
-.sqlite-poc-toolbar {
+.sqlite-toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -41,24 +41,24 @@
   flex-wrap: wrap;
 }
 
-.sqlite-poc-file-name {
+.sqlite-file-name {
   color: var(--text-muted);
   font-size: var(--font-ui-smaller);
   min-width: 160px;
 }
 
-.sqlite-poc-toolbar-group {
+.sqlite-toolbar-group {
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
 }
 
-.sqlite-poc-toolbar-group-grow {
+.sqlite-toolbar-group-grow {
   flex: 1 1 280px;
 }
 
-.sqlite-poc-selector-wrap {
+.sqlite-selector-wrap {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -66,7 +66,7 @@
   min-width: 220px;
 }
 
-.sqlite-poc-selector-field {
+.sqlite-selector-field {
   position: relative;
   display: flex;
   align-items: center;
@@ -77,13 +77,13 @@
   background: var(--background-secondary);
 }
 
-.sqlite-poc-label {
+.sqlite-label {
   color: var(--text-muted);
   white-space: nowrap;
   font-size: var(--font-ui-smaller);
 }
 
-.sqlite-poc-selector {
+.sqlite-selector {
   width: 100%;
   min-height: 32px;
   padding-right: 8px;
@@ -96,7 +96,7 @@
   cursor: pointer;
 }
 
-.sqlite-poc-selector-chevron {
+.sqlite-selector-chevron {
   position: absolute;
   right: 10px;
   color: var(--text-muted);
@@ -104,19 +104,19 @@
   font-size: var(--font-ui-small);
 }
 
-.sqlite-poc-refresh {
+.sqlite-refresh {
   white-space: nowrap;
 }
 
-.sqlite-poc-schema-toggle {
+.sqlite-schema-toggle {
   white-space: nowrap;
 }
 
-.sqlite-poc-query-toggle {
+.sqlite-query-toggle {
   white-space: nowrap;
 }
 
-.sqlite-poc-body {
+.sqlite-body {
   display: flex;
   flex-direction: column;
   flex: 1 1 auto;
@@ -127,20 +127,20 @@
   background: var(--background-primary);
 }
 
-.sqlite-poc-active-query {
+.sqlite-active-query {
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
 
-.sqlite-poc-active-query-label {
+.sqlite-active-query-label {
   color: var(--text-muted);
   font-size: var(--font-ui-smaller);
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
 
-.sqlite-poc-query {
+.sqlite-query {
   margin: 0;
   padding: 8px 10px;
   border: 1px solid var(--background-modifier-border);
@@ -153,7 +153,7 @@
   font-size: var(--font-ui-smaller);
 }
 
-.sqlite-poc-query-runner {
+.sqlite-query-runner {
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -163,17 +163,17 @@
   background: var(--background-secondary);
 }
 
-.sqlite-poc-query-runner-header {
+.sqlite-query-runner-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
 
-.sqlite-poc-query-runner-title {
+.sqlite-query-runner-title {
   margin: 0;
 }
 
-.sqlite-poc-query-runner-badge {
+.sqlite-query-runner-badge {
   padding: 2px 8px;
   border: 1px solid var(--background-modifier-border);
   border-radius: 999px;
@@ -182,7 +182,7 @@
   background: transparent;
 }
 
-.sqlite-poc-query-editor {
+.sqlite-query-editor {
   width: 100%;
   min-height: 120px;
   resize: vertical;
@@ -195,21 +195,21 @@
   line-height: 1.4;
 }
 
-.sqlite-poc-query-runner-actions {
+.sqlite-query-runner-actions {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.sqlite-poc-query-run {
+.sqlite-query-run {
   white-space: nowrap;
 }
 
-.sqlite-poc-query-reset {
+.sqlite-query-reset {
   white-space: nowrap;
 }
 
-.sqlite-poc-query-error {
+.sqlite-query-error {
   margin: 0;
   padding: 10px 12px;
   border-radius: 6px;
@@ -218,7 +218,7 @@
   border: 1px solid color-mix(in srgb, var(--text-error) 20%, transparent);
 }
 
-.sqlite-poc-result-header {
+.sqlite-result-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -228,36 +228,36 @@
   border-bottom: 1px solid var(--background-modifier-border);
 }
 
-.sqlite-poc-result-title {
+.sqlite-result-title {
   font-size: var(--font-ui-small);
   font-weight: 600;
 }
 
-.sqlite-poc-result-meta {
+.sqlite-result-meta {
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
 }
 
-.sqlite-poc-result-actions {
+.sqlite-result-actions {
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
 }
 
-.sqlite-poc-result-action {
+.sqlite-result-action {
   white-space: nowrap;
 }
 
-.sqlite-poc-result-count,
-.sqlite-poc-result-context {
+.sqlite-result-count,
+.sqlite-result-context {
   color: var(--text-muted);
   font-size: var(--font-ui-smaller);
 }
 
-.sqlite-poc-grid-wrap {
+.sqlite-grid-wrap {
   overflow: auto;
   flex: 1 1 auto;
   min-height: 0;
@@ -266,21 +266,21 @@
   background: var(--background-primary);
 }
 
-.sqlite-poc-table {
+.sqlite-table {
   width: 100%;
   border-collapse: collapse;
   font-size: var(--font-ui-small);
 }
 
-.sqlite-poc-table th,
-.sqlite-poc-table td {
+.sqlite-table th,
+.sqlite-table td {
   padding: 6px 12px;
   border-bottom: 1px solid var(--background-modifier-border);
   text-align: left;
   vertical-align: top;
 }
 
-.sqlite-poc-table th {
+.sqlite-table th {
   position: sticky;
   top: 0;
   z-index: 1;
@@ -290,15 +290,15 @@
   font-weight: 500;
 }
 
-.sqlite-poc-table tbody tr:nth-child(even) {
+.sqlite-table tbody tr:nth-child(even) {
   background: transparent;
 }
 
-.sqlite-poc-table tbody tr:hover {
+.sqlite-table tbody tr:hover {
   background: color-mix(in srgb, var(--interactive-hover) 14%, transparent);
 }
 
-.sqlite-poc-schema {
+.sqlite-schema {
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -307,7 +307,7 @@
   background: var(--background-secondary);
 }
 
-.sqlite-poc-schema-header {
+.sqlite-schema-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -315,18 +315,18 @@
   flex-wrap: wrap;
 }
 
-.sqlite-poc-schema-title {
+.sqlite-schema-title {
   margin: 0;
 }
 
-.sqlite-poc-schema-summary {
+.sqlite-schema-summary {
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
 }
 
-.sqlite-poc-schema-query {
+.sqlite-schema-query {
   margin: 0;
   padding: 8px 10px;
   border-radius: 6px;
@@ -337,34 +337,34 @@
   word-break: break-word;
 }
 
-.sqlite-poc-schema-grid-wrap {
+.sqlite-schema-grid-wrap {
   overflow: auto;
   border: 1px solid var(--background-modifier-border);
   border-radius: 6px;
   background: var(--background-primary);
 }
 
-.sqlite-poc-schema-table {
+.sqlite-schema-table {
   width: 100%;
   border-collapse: collapse;
 }
 
-.sqlite-poc-schema-table th,
-.sqlite-poc-schema-table td {
+.sqlite-schema-table th,
+.sqlite-schema-table td {
   padding: 6px 8px;
   border-bottom: 1px solid var(--background-modifier-border);
   text-align: left;
   vertical-align: top;
 }
 
-.sqlite-poc-schema-table th {
+.sqlite-schema-table th {
   color: var(--text-muted);
   font-size: var(--font-ui-smaller);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
 
-.sqlite-poc-meta-pill {
+.sqlite-meta-pill {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -374,22 +374,22 @@
   background: transparent;
 }
 
-.sqlite-poc-meta-pill-label {
+.sqlite-meta-pill-label {
   color: var(--text-muted);
   font-size: var(--font-ui-smaller);
 }
 
-.sqlite-poc-meta-pill-value {
+.sqlite-meta-pill-value {
   color: var(--text-normal);
   font-weight: 600;
   font-size: var(--font-ui-smaller);
 }
 
-.sqlite-poc-muted {
+.sqlite-muted {
   color: var(--text-muted);
 }
 
-.sqlite-poc-block {
+.sqlite-block {
   margin: 12px 0;
   border: 1px solid var(--background-modifier-border);
   border-radius: 10px;
@@ -397,7 +397,7 @@
   background: var(--background-primary);
 }
 
-.sqlite-poc-block-header {
+.sqlite-block-header {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -407,63 +407,63 @@
   background: var(--background-secondary);
 }
 
-.sqlite-poc-block-source {
+.sqlite-block-source {
   color: var(--text-muted);
   font-size: var(--font-ui-smaller);
   flex: 1 1 220px;
 }
 
-.sqlite-poc-block-refresh {
+.sqlite-block-refresh {
   white-space: nowrap;
 }
 
-.sqlite-poc-block-embed {
+.sqlite-block-embed {
   white-space: nowrap;
 }
 
-.sqlite-poc-block-body {
+.sqlite-block-body {
   padding: 0;
 }
 
-.sqlite-poc-block-note {
+.sqlite-block-note {
   margin: 0;
   padding: 10px 12px 0;
 }
 
-.sqlite-poc-block-grid-wrap {
+.sqlite-block-grid-wrap {
   overflow: auto;
 }
 
-.sqlite-poc-block-list {
+.sqlite-block-list {
   margin: 0;
   padding: 12px 16px 12px 28px;
 }
 
-.sqlite-poc-block-list-item {
+.sqlite-block-list-item {
   margin: 0 0 10px;
 }
 
-.sqlite-poc-block-list-pair {
+.sqlite-block-list-pair {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
 }
 
-.sqlite-poc-block-list-key {
+.sqlite-block-list-key {
   color: var(--text-muted);
   font-weight: 600;
 }
 
-.sqlite-poc-block-list-value {
+.sqlite-block-list-value {
   color: var(--text-normal);
 }
 
-.sqlite-poc-block-value {
+.sqlite-block-value {
   padding: 16px;
   font-size: var(--font-ui-large);
   font-weight: 700;
 }
 
-.sqlite-poc-empty-state {
+.sqlite-empty-state {
   padding: 24px 20px;
 }

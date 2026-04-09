@@ -120,7 +120,7 @@ export default class SqlitePlugin extends Plugin {
     const adapter = this.app.vault.adapter;
 
     if (!(adapter instanceof FileSystemAdapter)) {
-      throw new Error("This proof of concept requires the desktop file system adapter.");
+      throw new Error("This plugin requires the desktop file system adapter.");
     }
 
     if (this.manifest.dir) {

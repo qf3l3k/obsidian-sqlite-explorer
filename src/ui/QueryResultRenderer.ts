@@ -20,8 +20,8 @@ export function renderQueryResult(
 }
 
 function renderTable(container: HTMLElement, result: QueryResult): void {
-  const gridWrap = container.createDiv({ cls: "sqlite-poc-block-grid-wrap" });
-  const table = gridWrap.createEl("table", { cls: "sqlite-poc-table" });
+  const gridWrap = container.createDiv({ cls: "sqlite-block-grid-wrap" });
+  const table = gridWrap.createEl("table", { cls: "sqlite-table" });
   const thead = table.createEl("thead");
   const headRow = thead.createEl("tr");
 
@@ -34,7 +34,7 @@ function renderTable(container: HTMLElement, result: QueryResult): void {
     const row = tbody.createEl("tr");
     const cell = row.createEl("td", {
       text: "Query returned no rows.",
-      cls: "sqlite-poc-muted"
+      cls: "sqlite-muted"
     });
     cell.colSpan = Math.max(result.columns.length, 1);
     return;
@@ -52,23 +52,23 @@ function renderList(container: HTMLElement, result: QueryResult): void {
   if (result.rows.length === 0) {
     container.createEl("p", {
       text: "Query returned no rows.",
-      cls: "sqlite-poc-muted"
+      cls: "sqlite-muted"
     });
     return;
   }
 
-  const list = container.createEl("ul", { cls: "sqlite-poc-block-list" });
+  const list = container.createEl("ul", { cls: "sqlite-block-list" });
   for (const row of result.rows) {
-    const item = list.createEl("li", { cls: "sqlite-poc-block-list-item" });
+    const item = list.createEl("li", { cls: "sqlite-block-list-item" });
     for (let index = 0; index < result.columns.length; index++) {
-      const pair = item.createDiv({ cls: "sqlite-poc-block-list-pair" });
+      const pair = item.createDiv({ cls: "sqlite-block-list-pair" });
       pair.createEl("span", {
         text: `${result.columns[index]}:`,
-        cls: "sqlite-poc-block-list-key"
+        cls: "sqlite-block-list-key"
       });
       pair.createEl("span", {
         text: formatCell(row[index]),
-        cls: "sqlite-poc-block-list-value"
+        cls: "sqlite-block-list-value"
       });
     }
   }
@@ -78,14 +78,14 @@ function renderValue(container: HTMLElement, result: QueryResult): void {
   if (result.rows.length === 0 || result.columns.length === 0) {
     container.createEl("p", {
       text: "Query returned no value.",
-      cls: "sqlite-poc-muted"
+      cls: "sqlite-muted"
     });
     return;
   }
 
   container.createEl("div", {
     text: formatCell(result.rows[0][0]),
-    cls: "sqlite-poc-block-value"
+    cls: "sqlite-block-value"
   });
 }
 

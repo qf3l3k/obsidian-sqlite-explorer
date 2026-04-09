@@ -1,32 +1,32 @@
 import type { TableSchema } from "../sqlite/SqliteService";
 
 export function renderSchemaPanel(container: HTMLElement, schema: TableSchema): void {
-  const panel = container.createDiv({ cls: "sqlite-poc-schema" });
-  const header = panel.createDiv({ cls: "sqlite-poc-schema-header" });
+  const panel = container.createDiv({ cls: "sqlite-schema" });
+  const header = panel.createDiv({ cls: "sqlite-schema-header" });
   header.createEl("h4", {
     text: `Schema: ${schema.tableName}`,
-    cls: "sqlite-poc-schema-title"
+    cls: "sqlite-schema-title"
   });
-  const summary = header.createDiv({ cls: "sqlite-poc-schema-summary" });
-  const countPill = summary.createDiv({ cls: "sqlite-poc-meta-pill" });
+  const summary = header.createDiv({ cls: "sqlite-schema-summary" });
+  const countPill = summary.createDiv({ cls: "sqlite-meta-pill" });
   countPill.createEl("span", {
     text: "Columns",
-    cls: "sqlite-poc-meta-pill-label"
+    cls: "sqlite-meta-pill-label"
   });
   countPill.createEl("span", {
     text: String(schema.columns.length),
-    cls: "sqlite-poc-meta-pill-value"
+    cls: "sqlite-meta-pill-value"
   });
 
   panel.createEl("pre", {
     text: schema.sql,
-    cls: "sqlite-poc-schema-query"
+    cls: "sqlite-schema-query"
   });
 
   if (schema.error) {
     panel.createEl("p", {
       text: `Could not inspect schema: ${schema.error}`,
-      cls: "sqlite-poc-muted"
+      cls: "sqlite-muted"
     });
     return;
   }
@@ -34,13 +34,13 @@ export function renderSchemaPanel(container: HTMLElement, schema: TableSchema): 
   if (schema.columns.length === 0) {
     panel.createEl("p", {
       text: "No schema details were returned for this table.",
-      cls: "sqlite-poc-muted"
+      cls: "sqlite-muted"
     });
     return;
   }
 
-  const gridWrap = panel.createDiv({ cls: "sqlite-poc-schema-grid-wrap" });
-  const table = gridWrap.createEl("table", { cls: "sqlite-poc-schema-table" });
+  const gridWrap = panel.createDiv({ cls: "sqlite-schema-grid-wrap" });
+  const table = gridWrap.createEl("table", { cls: "sqlite-schema-table" });
   const thead = table.createEl("thead");
   const headRow = thead.createEl("tr");
 
