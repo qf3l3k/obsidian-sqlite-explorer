@@ -400,3 +400,44 @@ prompt.md
 requirements.md
 private/
 .private/
+
+# =========================================
+# 🤖 Generative AI & coding assistants 🤖
+# =========================================
+
+# Claude Code (Anthropic)
+.claude/
+CLAUDE.local.md
+
+# Cursor
+.cursor/
+.cursorrules
+.cursorignore
+
+# GitHub Copilot
+.github/copilot-instructions.md
+.copilot/
+
+# Windsurf / Codeium
+.windsurf/
+.codeium/
+
+# Aider
+.aider*
+aider.conf.yml
+
+# Continue
+.continue/
+
+# Generic AI artefacts
+*.ai-context
+*.ai-notes
+ai-notes/
+ai-context/
+scratchpad.md
+todo.md
+TODO.md
+todos.md
+TODOS.md
+notes.md
+NOTES.md
