@@ -408,6 +408,7 @@ private/
 # Claude Code (Anthropic)
 .claude/
 CLAUDE.local.md
+CLAUDE.md
 
 # Cursor
 .cursor/
