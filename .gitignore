@@ -422,6 +422,14 @@ CLAUDE.local.md
 .windsurf/
 .codeium/
 
+# OpenAI Codex CLI
+.codex/
+AGENTS.md
+codex.md
+
+# ChatGPT / OpenAI
+.openai/
+
 # Aider
 .aider*
 aider.conf.yml
