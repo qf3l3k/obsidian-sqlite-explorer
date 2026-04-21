@@ -1,4 +1,4 @@
-# SQLite Plugin for Obsidian
+# SQLite Explorer for Obsidian
 
 A desktop-only Obsidian plugin for browsing SQLite databases stored in your vault. Open any `.sqlite`, `.sqlite3`, or `.db` file directly in Obsidian and query it with a read-only SQL runner, or embed live query results in your notes using fenced code blocks.
 
@@ -16,6 +16,19 @@ A desktop-only Obsidian plugin for browsing SQLite databases stored in your vaul
 - Per-database memory of the last selected table
 
 ## Installation
+
+### Community Plugins
+
+1. Open `Settings -> Community Plugins`.
+2. Search for `SQL Explorer`.
+3. Install and enable.
+
+### Manual
+
+1. Download release assets from [GitHub releases](https://github.com/qf3l3k/obsidian-data-fetcher/releases).
+2. Copy `manifest.json`, `main.js`, and `styles.css` into:
+   `.obsidian/plugins/data-fetcher`
+3. Reload Obsidian and enable the plugin.
 
 ### From vault plugin folder
 
