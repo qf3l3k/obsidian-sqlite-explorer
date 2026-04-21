@@ -1,6 +1,6 @@
 import path from "node:path";
 import { promises as fs } from "node:fs";
-import initSqlJs, { type Database, type SqlJsStatic } from "sql.js";
+import initSqlJs, { type Database, type SqlJsStatic, type SqlValue } from "sql.js";
 import wasmBinary from "sql.js/dist/sql-wasm.wasm";
 import { FileSystemAdapter, TFile, normalizePath, Vault } from "obsidian";
 import { DEFAULT_LIMIT, SUPPORTED_EXTENSION_SET } from "../constants";
@@ -9,14 +9,14 @@ import { validateReadOnlySql } from "./sqlValidation";
 export interface TablePreview {
   tableName: string;
   columns: string[];
-  rows: unknown[][];
+  rows: SqlValue[][];
   sql: string;
   truncated: boolean;
 }
 
 export interface QueryResult {
   columns: string[];
-  rows: unknown[][];
+  rows: SqlValue[][];
   sql: string;
   truncated: boolean;
 }
@@ -58,16 +58,16 @@ export class SqliteDatabaseSession {
        ORDER BY name`
     );
 
-    return result.map((value) => String(value));
+    return result.flatMap((value) => (typeof value === "string" ? [value] : []));
   }
 
   previewTable(tableName: string, limit = DEFAULT_LIMIT): TablePreview {
-    this.assertDatabaseOpen();
+    const database = this.getDatabase();
 
     const safeLimit = Number.isFinite(limit) && limit > 0 ? Math.floor(limit) : DEFAULT_LIMIT;
     // Fetch one extra row to detect truncation without loading the full table.
     const sql = `SELECT * FROM ${this.quoteIdentifier(tableName)} LIMIT ${safeLimit + 1}`;
-    const result = this.database.exec(sql)[0];
+    const result = database.exec(sql)[0];
     const allRows = result?.values ?? [];
     const truncated = allRows.length > safeLimit;
 
@@ -81,12 +81,12 @@ export class SqliteDatabaseSession {
   }
 
   inspectTableSchema(tableName: string): TableSchema {
-    this.assertDatabaseOpen();
+    const database = this.getDatabase();
 
     const sql = `PRAGMA table_info(${this.quoteIdentifier(tableName)})`;
 
     try {
-      const result = this.database.exec(sql)[0];
+      const result = database.exec(sql)[0];
       if (!result) {
         return {
           tableName,
@@ -106,13 +106,13 @@ export class SqliteDatabaseSession {
         tableName,
         columns: [],
         sql,
-        error: error instanceof Error ? error.message : String(error)
+        error: error instanceof Error ? error.message : "Unknown schema inspection error."
       };
     }
   }
 
   runReadOnlyQuery(sql: string, maxRows = Number.POSITIVE_INFINITY): QueryResult {
-    this.assertDatabaseOpen();
+    const database = this.getDatabase();
 
     const { normalizedSql } = validateReadOnlySql(sql);
     const safeMaxRows = Number.isFinite(maxRows) && maxRows > 0 ? Math.floor(maxRows) : Number.POSITIVE_INFINITY;
@@ -124,7 +124,7 @@ export class SqliteDatabaseSession {
     const shouldInjectLimit = !hasExistingLimit && Number.isFinite(safeMaxRows);
     const execSql = shouldInjectLimit ? `${normalizedSql} LIMIT ${safeMaxRows + 1}` : normalizedSql;
 
-    const result = this.database.exec(execSql)[0];
+    const result = database.exec(execSql)[0];
     const allRows = result?.values ?? [];
     const truncated = allRows.length > safeMaxRows;
 
@@ -147,36 +147,41 @@ export class SqliteDatabaseSession {
     this.database = null;
   }
 
-  private execSingleColumn(sql: string): unknown[] {
-    this.assertDatabaseOpen();
+  private execSingleColumn(sql: string): SqlValue[] {
+    const database = this.getDatabase();
 
-    const result = this.database.exec(sql)[0];
+    const result = database.exec(sql)[0];
     return result?.values.map(([value]) => value) ?? [];
   }
 
   private quoteIdentifier(identifier: string): string {
-    return `"${identifier.replaceAll("\"", "\"\"")}"`;
+    return `"${identifier.replace(/"/g, "\"\"")}"`;
   }
 
-  private mapSchemaRow(columnNames: string[], row: unknown[]): TableSchemaColumn {
-    const getValue = (name: string): unknown => {
+  private mapSchemaRow(columnNames: string[], row: SqlValue[]): TableSchemaColumn {
+    const getValue = (name: string): SqlValue => {
       const index = columnNames.indexOf(name);
       return index >= 0 ? row[index] : null;
     };
+    const name = getValue("name");
+    const type = getValue("type");
+    const defaultValue = getValue("dflt_value");
 
     return {
-      name: String(getValue("name") ?? ""),
-      type: String(getValue("type") ?? ""),
+      name: typeof name === "string" || typeof name === "number" ? `${name}` : "",
+      type: typeof type === "string" || typeof type === "number" ? `${type}` : "",
       primaryKey: Number(getValue("pk") ?? 0) > 0,
       notNull: Number(getValue("notnull") ?? 0) === 1,
-      defaultValue: getValue("dflt_value") == null ? null : String(getValue("dflt_value"))
+      defaultValue: typeof defaultValue === "string" || typeof defaultValue === "number" ? `${defaultValue}` : null
     };
   }
 
-  private assertDatabaseOpen(): asserts this is this & { database: Database } {
+  private getDatabase(): Database {
     if (!this.database) {
       throw new Error("No SQLite database is open.");
     }
+
+    return this.database;
   }
 }
 

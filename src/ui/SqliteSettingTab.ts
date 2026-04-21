@@ -10,11 +10,13 @@ export class SqliteSettingTab extends PluginSettingTab {
     const { containerEl } = this;
     containerEl.empty();
 
-    containerEl.createEl("h2", { text: "SQLite POC" });
+    new Setting(containerEl)
+      .setName("SQLite explorer")
+      .setHeading();
 
     new Setting(containerEl)
       .setName("Preview row limit")
-      .setDesc("Used for SELECT * FROM <table> LIMIT n")
+      .setDesc("Used for SELECT * FROM <table> LIMIT n.")
       .addSlider((slider) =>
         slider
           .setLimits(1, 100, 1)
@@ -28,7 +30,7 @@ export class SqliteSettingTab extends PluginSettingTab {
 
     new Setting(containerEl)
       .setName("Max query result rows")
-      .setDesc("Hard cap for rows rendered from custom queries and sqlite-query blocks")
+      .setDesc("Hard cap for rows rendered from custom queries and sqlite-query blocks.")
       .addSlider((slider) =>
         slider
           .setLimits(10, 5000, 10)

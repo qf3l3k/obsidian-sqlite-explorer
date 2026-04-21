@@ -14,7 +14,7 @@ export function renderSchemaPanel(container: HTMLElement, schema: TableSchema): 
     cls: "sqlite-meta-pill-label"
   });
   countPill.createEl("span", {
-    text: String(schema.columns.length),
+    text: `${schema.columns.length}`,
     cls: "sqlite-meta-pill-value"
   });
 
@@ -44,7 +44,7 @@ export function renderSchemaPanel(container: HTMLElement, schema: TableSchema): 
   const thead = table.createEl("thead");
   const headRow = thead.createEl("tr");
 
-  for (const label of ["Column", "Type", "PK", "Not Null", "Default"]) {
+  for (const label of ["Column", "Type", "PK", "Not null", "Default"]) {
     headRow.createEl("th", { text: label });
   }
 
