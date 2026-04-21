@@ -373,6 +373,7 @@ tmp_media/
 *.db
 *.sqlite
 *.sqlite3
+!docs/demo/*.sqlite
 *.db-journal
 *.sqlite3-journal
 *.fdb
