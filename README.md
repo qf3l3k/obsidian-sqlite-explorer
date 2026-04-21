@@ -23,13 +23,6 @@ A desktop-only Obsidian plugin for browsing SQLite databases stored in your vaul
 2. Search for `SQL Explorer`.
 3. Install and enable.
 
-### Manual
-
-1. Download release assets from [GitHub releases](https://github.com/qf3l3k/obsidian-data-fetcher/releases).
-2. Copy `manifest.json`, `main.js`, and `styles.css` into:
-   `.obsidian/plugins/data-fetcher`
-3. Reload Obsidian and enable the plugin.
-
 ### From vault plugin folder
 
 1. Run `npm install && npm run build`
