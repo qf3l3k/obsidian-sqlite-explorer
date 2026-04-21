@@ -1,4 +1,4 @@
 declare module "*.wasm" {
-  const filePath: string;
-  export default filePath;
+  const wasmBinary: Uint8Array;
+  export default wasmBinary;
 }

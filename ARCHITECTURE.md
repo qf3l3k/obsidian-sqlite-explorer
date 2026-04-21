@@ -15,6 +15,12 @@ The plugin is organized around a few clear module boundaries:
 - `src/main.ts`
   Plugin wiring, registration, and shared service access.
 
+## Packaging
+
+- SQLite is provided by `sql.js`.
+- The sql.js WebAssembly binary is imported with esbuild's `binary` loader and embedded into `main.js`.
+- Runtime database files are still read from the vault filesystem, but the plugin no longer needs an `assets/sql-wasm.wasm` sidecar in released builds.
+
 ## Core Rules
 
 - `SqliteDatabaseSession` is the source of truth for query execution.

@@ -1,7 +1,7 @@
 {
-  "name": "obsidian-sqlite-plugin",
-  "version": "0.5.0",
-  "description": "Obsidian plugin for browsing SQLite databases from a vault path.",
+  "name": "sqlite-explorer",
+  "version": "0.6.0",
+  "description": "Browse SQLite databases from your vault, query tables, and embed live results in notes.",
   "main": "main.js",
   "type": "module",
   "scripts": {

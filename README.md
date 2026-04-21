@@ -26,7 +26,7 @@ A desktop-only Obsidian plugin for browsing SQLite databases stored in your vaul
 ### From vault plugin folder
 
 1. Run `npm install && npm run build`
-2. Copy `manifest.json`, `main.js`, `styles.css`, and the `assets/` directory into your vault's `.obsidian/plugins/sqlite-plugin/` folder
+2. Copy `manifest.json`, `main.js`, and `styles.css` into your vault's `.obsidian/plugins/sqlite-explorer/` folder
 3. Enable the plugin in **Settings → Community plugins**
 
 ### Development
@@ -165,7 +165,9 @@ The plugin remembers the last selected table for each database file across sessi
 ## Technical notes
 
 **Why sql.js?**  
-The plugin uses [sql.js](https://github.com/sql-js/sql.js) (SQLite compiled to WebAssembly) rather than native bindings like `better-sqlite3`. This avoids native Node/Electron rebuild requirements inside Obsidian's desktop runtime and bundles cleanly with a single WASM sidecar (`assets/sql-wasm.wasm`).
+The plugin uses [sql.js](https://github.com/sql-js/sql.js) (SQLite compiled to WebAssembly) rather than native bindings like `better-sqlite3`. This avoids native Node/Electron rebuild requirements inside Obsidian's desktop runtime.
+
+Since `0.6.0`, the sql.js WASM binary is embedded into `main.js` at build time. Release packages only need the standard Obsidian Community Plugin assets: `manifest.json`, `main.js`, and `styles.css`.
 
 **Read-only by design**  
 The database file is read into memory as a `Uint8Array` and opened as an in-memory SQLite database. No changes are ever written back to disk. Row caps (configurable in settings) limit memory use from large result sets.

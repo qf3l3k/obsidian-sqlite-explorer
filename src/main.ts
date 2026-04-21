@@ -1,5 +1,4 @@
-import path from "node:path";
-import { FileSystemAdapter, Notice, Plugin, TFile, WorkspaceLeaf } from "obsidian";
+import { Notice, Plugin, TFile, WorkspaceLeaf } from "obsidian";
 import { SQLITE_DATABASE_VIEW_TYPE, SUPPORTED_EXTENSION_SET, SUPPORTED_EXTENSIONS } from "./constants";
 import { DEFAULT_SETTINGS, type SqlitePluginData, type SqlitePluginSettings } from "./settings";
 import { type SqliteDatabaseSession, SqliteService } from "./sqlite/SqliteService";
@@ -22,7 +21,7 @@ export default class SqlitePlugin extends Plugin {
   async onload(): Promise<void> {
     await this.loadSettings();
 
-    this.sqliteService = new SqliteService(this.app.vault, this.getPluginDir());
+    this.sqliteService = new SqliteService(this.app.vault);
     this.sessionRegistry = new SessionRegistry(this.sqliteService);
     this.registerView(
       SQLITE_DATABASE_VIEW_TYPE,
@@ -114,20 +113,6 @@ export default class SqlitePlugin extends Plugin {
     });
     await this.app.workspace.revealLeaf(targetLeaf);
     new Notice(`Opened ${file.path} in the SQLite database browser.`);
-  }
-
-  private getPluginDir(): string {
-    const adapter = this.app.vault.adapter;
-
-    if (!(adapter instanceof FileSystemAdapter)) {
-      throw new Error("This plugin requires the desktop file system adapter.");
-    }
-
-    if (this.manifest.dir) {
-      return path.join(adapter.getBasePath(), this.manifest.dir);
-    }
-
-    return path.join(adapter.getBasePath(), this.app.vault.configDir, "plugins", this.manifest.id);
   }
 }
 
