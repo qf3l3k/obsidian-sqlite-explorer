@@ -27,7 +27,7 @@ export function renderQueryRunnerPanel(
   textarea.value = sql;
   textarea.rows = 6;
   textarea.spellcheck = false;
-  textarea.placeholder = "select * from my_table limit 25";
+  textarea.placeholder = "Select * from my_table limit 25";
   textarea.oninput = () => {
     onChange(textarea.value);
   };

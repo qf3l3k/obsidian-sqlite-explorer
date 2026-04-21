@@ -162,7 +162,7 @@ export class SqliteDatabaseView extends FileView {
     copyButton.onclick = async () => {
       try {
         await copyResultAsMarkdownTable(result);
-        new Notice("Copied current result as a markdown table.");
+        new Notice("Copied current result as a Markdown table.");
       } catch (error) {
         new Notice(`Copy failed: ${this.toMessage(error)}`);
       }
@@ -301,13 +301,13 @@ export class SqliteDatabaseView extends FileView {
       cls: "sqlite-result-count"
     });
     if (result.truncated) {
-      resultMeta.createEl("span", { text: "limited by max result size", cls: "sqlite-result-context" });
+      resultMeta.createEl("span", { text: "Limited by max result size", cls: "sqlite-result-context" });
     }
 
-    const copyButton = resultRight.createEl("button", { text: "Copy as markdown", cls: "sqlite-result-action" });
+    const copyButton = resultRight.createEl("button", { text: "Copy as Markdown", cls: "sqlite-result-action" });
     copyButton.setAttr("title", "Copy the currently displayed result as a markdown table.");
 
-    const exportButton = resultRight.createEl("button", { text: "Export csv", cls: "sqlite-result-action" });
+    const exportButton = resultRight.createEl("button", { text: "Export CSV", cls: "sqlite-result-action" });
     exportButton.setAttr("title", "Export the current result into a csv file inside the vault.");
 
     return { copyButton, exportButton };
