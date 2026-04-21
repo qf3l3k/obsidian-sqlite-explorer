@@ -2,6 +2,10 @@
 
 A desktop-only Obsidian plugin for browsing SQLite databases stored in your vault. Open any `.sqlite`, `.sqlite3`, or `.db` file directly in Obsidian and query it with a read-only SQL runner, or embed live query results in your notes using fenced code blocks.
 
+<a href="https://buymeacoffee.com/qf3l3k">
+  <img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" width="180">
+</a>
+
 ## Features
 
 - Opens SQLite database files from the vault file tree in a dedicated browser view
