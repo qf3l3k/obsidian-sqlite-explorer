@@ -33,9 +33,8 @@ const ctx = await esbuild.context({
   outfile: path.join(outdir, "main.js"),
   external,
   loader: {
-    ".wasm": "file"
+    ".wasm": "binary"
   },
-  assetNames: "assets/[name]",
   plugins: [copyStaticFiles()]
 });
 

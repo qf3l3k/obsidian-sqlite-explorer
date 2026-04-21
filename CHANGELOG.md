@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.6.0] - 2026-04-21
+
+### Changed
+
+- Embedded the `sql.js` WebAssembly binary into `main.js` at build time.
+- Removed the runtime dependency on `assets/sql-wasm.wasm`, making release packaging compatible with the standard Obsidian Community Plugin asset set.
+
+### Technical Notes
+
+- Releases now only need `manifest.json`, `main.js`, and `styles.css`.
+- Database access remains desktop-only and read-only; vault database files are still loaded from disk into in-memory SQLite sessions.
+
 ## [0.5.0] - 2026-04-09
 
 ### Changed

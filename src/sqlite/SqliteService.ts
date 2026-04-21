@@ -1,7 +1,7 @@
 import path from "node:path";
 import { promises as fs } from "node:fs";
 import initSqlJs, { type Database, type SqlJsStatic } from "sql.js";
-import wasmAssetPath from "sql.js/dist/sql-wasm.wasm";
+import wasmBinary from "sql.js/dist/sql-wasm.wasm";
 import { FileSystemAdapter, TFile, normalizePath, Vault } from "obsidian";
 import { DEFAULT_LIMIT, SUPPORTED_EXTENSION_SET } from "../constants";
 import { validateReadOnlySql } from "./sqlValidation";
@@ -183,7 +183,7 @@ export class SqliteDatabaseSession {
 export class SqliteService {
   private sqlJsPromise: Promise<SqlJsStatic> | null = null;
 
-  constructor(private readonly vault: Vault, private readonly pluginDir: string) {}
+  constructor(private readonly vault: Vault) {}
 
   async openDatabaseFile(file: TFile): Promise<SqliteDatabaseSession> {
     return await this.openDatabasePath(file.path, file.name);
@@ -208,8 +208,6 @@ export class SqliteService {
 
   private async getSqlJs(): Promise<SqlJsStatic> {
     if (!this.sqlJsPromise) {
-      const resolvedWasmPath = path.resolve(this.pluginDir, wasmAssetPath);
-      const wasmBinary = await fs.readFile(resolvedWasmPath);
       this.sqlJsPromise = initSqlJs({
         wasmBinary
       });
