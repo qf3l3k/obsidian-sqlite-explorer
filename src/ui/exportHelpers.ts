@@ -1,5 +1,6 @@
 import { normalizePath, type App } from "obsidian";
 import type { QueryResult } from "../sqlite/SqliteService";
+import type { SqlValue } from "sql.js";
 
 export async function copyResultAsMarkdownTable(result: QueryResult): Promise<void> {
   await navigator.clipboard.writeText(toMarkdownTable(result));
@@ -74,7 +75,7 @@ async function getUniqueVaultPath(app: App, candidate: string): Promise<string> 
  * Formats a cell value as plain text for export and embedding.
  * Exported so that other modules (embed, copy) can share this representation.
  */
-export function formatCellAsText(value: unknown): string {
+export function formatCellAsText(value: SqlValue): string {
   if (value === null || value === undefined) {
     return "";
   }
@@ -83,7 +84,7 @@ export function formatCellAsText(value: unknown): string {
     return `<blob ${value.byteLength} bytes>`;
   }
 
-  return String(value);
+  return `${value}`;
 }
 
 function escapeMarkdownCell(value: string): string {

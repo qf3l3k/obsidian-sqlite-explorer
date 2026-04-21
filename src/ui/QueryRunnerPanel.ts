@@ -13,7 +13,7 @@ export function renderQueryRunnerPanel(
   const panel = container.createDiv({ cls: "sqlite-query-runner" });
   const header = panel.createDiv({ cls: "sqlite-query-runner-header" });
   header.createEl("h4", {
-    text: "Query Runner",
+    text: "Query runner",
     cls: "sqlite-query-runner-title"
   });
   header.createEl("span", {

@@ -18,7 +18,7 @@ export default class SqlitePlugin extends Plugin {
     databaseViewState: {}
   };
 
-  async onload(): Promise<void> {
+  override async onload(): Promise<void> {
     await this.loadSettings();
 
     this.sqliteService = new SqliteService(this.app.vault);
@@ -49,9 +49,9 @@ export default class SqlitePlugin extends Plugin {
     });
   }
 
-  async onunload(): Promise<void> {
+  override onunload(): void {
     this.sessionRegistry.closeAll();
-    await this.app.workspace.detachLeavesOfType(SQLITE_DATABASE_VIEW_TYPE);
+    this.app.workspace.detachLeavesOfType(SQLITE_DATABASE_VIEW_TYPE);
   }
 
   async loadSettings(): Promise<void> {
@@ -81,7 +81,7 @@ export default class SqlitePlugin extends Plugin {
   }
 
   async openSessionForFile(file: TFile): Promise<SqliteDatabaseSession> {
-    return await this.sqliteService.openDatabaseFile(file);
+    return this.sqliteService.openDatabaseFile(file);
   }
 
   getLastSelectedTable(databasePath: string): string | null {

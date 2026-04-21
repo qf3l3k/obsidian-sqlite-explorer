@@ -1,5 +1,6 @@
 import type { QueryResult } from "../sqlite/SqliteService";
 import type { SqliteQueryViewMode } from "../blocks/sqliteQueryBlockParser";
+import type { SqlValue } from "sql.js";
 
 export function renderQueryResult(
   container: HTMLElement,
@@ -93,7 +94,7 @@ function renderValue(container: HTMLElement, result: QueryResult): void {
  * Populates a table cell element with type-aware content.
  * Exported so the database browser view can use the same rendering logic.
  */
-export function renderCell(td: HTMLElement, value: unknown): void {
+export function renderCell(td: HTMLElement, value: SqlValue): void {
   if (value === null || value === undefined) {
     td.addClass("sqlite-cell-null");
     td.createEl("span", { text: "null", cls: "sqlite-null-badge" });
@@ -110,11 +111,11 @@ export function renderCell(td: HTMLElement, value: unknown): void {
 
   if (typeof value === "number") {
     td.addClass("sqlite-cell-num");
-    td.setText(String(value));
+    td.setText(`${value}`);
     return;
   }
 
-  td.setText(String(value));
+  td.setText(value);
 }
 
 function formatByteSize(bytes: number): string {
@@ -123,8 +124,8 @@ function formatByteSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-function formatCell(value: unknown): string {
+function formatCell(value: SqlValue): string {
   if (value === null || value === undefined) return "";
   if (value instanceof Uint8Array) return `blob · ${formatByteSize(value.byteLength)}`;
-  return String(value);
+  return `${value}`;
 }

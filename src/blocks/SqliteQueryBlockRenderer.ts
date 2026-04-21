@@ -87,7 +87,7 @@ export class SqliteQueryBlockRenderer extends MarkdownRenderChild {
             );
             new Notice("Embedded static SQLite query snapshot into the note.");
           } catch (error) {
-            new Notice(error instanceof Error ? error.message : String(error));
+            new Notice(error instanceof Error ? error.message : "Unknown embed error.");
           }
         };
 
@@ -104,7 +104,7 @@ export class SqliteQueryBlockRenderer extends MarkdownRenderChild {
       }
     } catch (error) {
       if (this.cancelled) return;
-      const message = error instanceof Error ? error.message : String(error);
+      const message = error instanceof Error ? error.message : "Unknown sqlite-query error.";
       this.containerEl.createEl("div", {
         text: message,
         cls: "sqlite-query-error"
