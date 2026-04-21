@@ -37,11 +37,11 @@ export default class SqlitePlugin extends Plugin {
 
     this.addCommand({
       id: "open-current-sqlite-file",
-      name: "Open current SQLite file in database browser",
+      name: "Open current database file in database browser",
       callback: async () => {
         const file = this.app.workspace.getActiveFile();
         if (!file || !this.isSupportedDatabaseFile(file)) {
-          throw new Error("Open a supported .sqlite, .sqlite3, or .db file first.");
+          throw new Error("Open a supported database file first.");
         }
 
         await this.openDatabaseFile(file);
@@ -51,7 +51,6 @@ export default class SqlitePlugin extends Plugin {
 
   override onunload(): void {
     this.sessionRegistry.closeAll();
-    this.app.workspace.detachLeavesOfType(SQLITE_DATABASE_VIEW_TYPE);
   }
 
   async loadSettings(): Promise<void> {
@@ -101,7 +100,7 @@ export default class SqlitePlugin extends Plugin {
     }
 
     if (!targetLeaf) {
-      throw new Error("Could not create a workspace leaf for the SQLite database browser.");
+      throw new Error("Could not create a workspace leaf for the database browser.");
     }
 
     await targetLeaf.setViewState({
@@ -112,7 +111,7 @@ export default class SqlitePlugin extends Plugin {
       }
     });
     await this.app.workspace.revealLeaf(targetLeaf);
-    new Notice(`Opened ${file.path} in the SQLite database browser.`);
+    new Notice(`Opened ${file.path} in the database browser.`);
   }
 }
 

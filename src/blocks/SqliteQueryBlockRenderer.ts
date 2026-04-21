@@ -85,7 +85,7 @@ export class SqliteQueryBlockRenderer extends MarkdownRenderChild {
               resolvedSource,
               result
             );
-            new Notice("Embedded static SQLite query snapshot into the note.");
+            new Notice("Embedded static query snapshot into the note.");
           } catch (error) {
             new Notice(error instanceof Error ? error.message : "Unknown embed error.");
           }

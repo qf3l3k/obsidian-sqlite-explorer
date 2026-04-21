@@ -178,7 +178,7 @@ export class SqliteDatabaseSession {
 
   private getDatabase(): Database {
     if (!this.database) {
-      throw new Error("No SQLite database is open.");
+      throw new Error("No database is open.");
     }
 
     return this.database;

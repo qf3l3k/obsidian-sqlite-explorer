@@ -97,7 +97,7 @@ function renderValue(container: HTMLElement, result: QueryResult): void {
 export function renderCell(td: HTMLElement, value: SqlValue): void {
   if (value === null || value === undefined) {
     td.addClass("sqlite-cell-null");
-    td.createEl("span", { text: "null", cls: "sqlite-null-badge" });
+    td.createEl("span", { text: "Null", cls: "sqlite-null-badge" });
     return;
   }
 

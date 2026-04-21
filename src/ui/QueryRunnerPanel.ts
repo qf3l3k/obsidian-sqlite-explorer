@@ -27,7 +27,7 @@ export function renderQueryRunnerPanel(
   textarea.value = sql;
   textarea.rows = 6;
   textarea.spellcheck = false;
-  textarea.placeholder = "SELECT * FROM my_table LIMIT 25";
+  textarea.placeholder = "select * from my_table limit 25";
   textarea.oninput = () => {
     onChange(textarea.value);
   };
@@ -43,7 +43,7 @@ export function renderQueryRunnerPanel(
     text: "Run",
     cls: "sqlite-query-run"
   });
-  runButton.setAttr("title", "Run query (Cmd+Enter / Ctrl+Enter)");
+  runButton.setAttr("title", "Run query with Cmd+Enter or Ctrl+Enter.");
   runButton.onclick = async () => {
     await onRun();
   };
@@ -64,7 +64,7 @@ export function renderQueryRunnerPanel(
   }
 
   panel.createEl("p", {
-    text: "Allowed: a single SELECT statement, or WITH leading to SELECT. Run with Cmd+Enter.",
+    text: "Allowed: a single select statement, or with leading to select. Run with Cmd+Enter.",
     cls: "sqlite-muted"
   });
 }

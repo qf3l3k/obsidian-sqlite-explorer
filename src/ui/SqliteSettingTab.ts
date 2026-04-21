@@ -11,12 +11,12 @@ export class SqliteSettingTab extends PluginSettingTab {
     containerEl.empty();
 
     new Setting(containerEl)
-      .setName("SQLite explorer")
+      .setName("Defaults")
       .setHeading();
 
     new Setting(containerEl)
       .setName("Preview row limit")
-      .setDesc("Used for SELECT * FROM <table> LIMIT n.")
+      .setDesc("Used for table preview row limits.")
       .addSlider((slider) =>
         slider
           .setLimits(1, 100, 1)

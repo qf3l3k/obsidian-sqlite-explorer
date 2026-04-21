@@ -28,7 +28,7 @@ export class SqliteDatabaseView extends FileView {
   }
 
   override getDisplayText(): string {
-    return this.file?.name ?? "SQLite database";
+    return this.file?.name ?? "Database";
   }
 
   override getIcon(): string {
@@ -42,7 +42,7 @@ export class SqliteDatabaseView extends FileView {
   override onOpen(): Promise<void> {
     this.containerEl.addClass("sqlite-view");
     this.contentEl.addClass("sqlite-root");
-    this.renderEmptyState("Open a SQLite database file from the vault.");
+    this.renderEmptyState("Open a database file from the vault.");
     return Promise.resolve();
   }
 
@@ -76,7 +76,7 @@ export class SqliteDatabaseView extends FileView {
       await this.session.refresh();
       await this.renderLoadedState();
     } catch (error) {
-      await this.renderError(error);
+      this.renderError(error);
     }
   }
 
@@ -90,7 +90,7 @@ export class SqliteDatabaseView extends FileView {
       this.selectedTable = this.plugin.getLastSelectedTable(file.path);
       await this.renderLoadedState();
     } catch (error) {
-      await this.renderError(error);
+      this.renderError(error);
     }
   }
 
@@ -162,7 +162,7 @@ export class SqliteDatabaseView extends FileView {
     copyButton.onclick = async () => {
       try {
         await copyResultAsMarkdownTable(result);
-        new Notice("Copied current result as a Markdown table.");
+        new Notice("Copied current result as a markdown table.");
       } catch (error) {
         new Notice(`Copy failed: ${this.toMessage(error)}`);
       }
@@ -176,9 +176,9 @@ export class SqliteDatabaseView extends FileView {
           result,
           this.queryResult ? "custom-query" : this.selectedTable ?? "preview"
         );
-        new Notice(`Exported CSV to ${exportedPath}`);
+        new Notice(`Exported csv to ${exportedPath}`);
       } catch (error) {
-        new Notice(`CSV export failed: ${this.toMessage(error)}`);
+        new Notice(`Export failed: ${this.toMessage(error)}`);
       }
     };
 
@@ -255,7 +255,7 @@ export class SqliteDatabaseView extends FileView {
       text: "Query",
       cls: this.isQueryRunnerVisible ? "sqlite-toggle mod-cta" : "sqlite-toggle"
     });
-    queryButton.setAttr("title", "Toggle the read-only SQL runner. Run queries with Cmd+Enter.");
+    queryButton.setAttr("title", "Toggle the read-only query runner. Run queries with Cmd+Enter.");
     queryButton.setAttr("aria-pressed", this.isQueryRunnerVisible ? "true" : "false");
     queryButton.onclick = async () => {
       this.isQueryRunnerVisible = !this.isQueryRunnerVisible;
@@ -304,11 +304,11 @@ export class SqliteDatabaseView extends FileView {
       resultMeta.createEl("span", { text: "limited by max result size", cls: "sqlite-result-context" });
     }
 
-    const copyButton = resultRight.createEl("button", { text: "Copy markdown", cls: "sqlite-result-action" });
-    copyButton.setAttr("title", "Copy the currently displayed result as a Markdown table.");
+    const copyButton = resultRight.createEl("button", { text: "Copy as markdown", cls: "sqlite-result-action" });
+    copyButton.setAttr("title", "Copy the currently displayed result as a markdown table.");
 
-    const exportButton = resultRight.createEl("button", { text: "Export CSV", cls: "sqlite-result-action" });
-    exportButton.setAttr("title", "Export the current result into a CSV file inside the vault.");
+    const exportButton = resultRight.createEl("button", { text: "Export csv", cls: "sqlite-result-action" });
+    exportButton.setAttr("title", "Export the current result into a csv file inside the vault.");
 
     return { copyButton, exportButton };
   }
@@ -428,11 +428,11 @@ export class SqliteDatabaseView extends FileView {
     const { contentEl } = this;
     contentEl.empty();
     const empty = contentEl.createDiv({ cls: "sqlite-empty-state" });
-    empty.createEl("h3", { text: "SQLite browser" });
+    empty.createEl("h3", { text: "Database browser" });
     empty.createEl("p", { text: message, cls: "sqlite-muted" });
   }
 
-  private async renderError(error: unknown): Promise<void> {
+  private renderError(error: unknown): void {
     const message = this.toMessage(error);
     this.renderEmptyState(message);
     new Notice(message);
@@ -447,6 +447,6 @@ export class SqliteDatabaseView extends FileView {
   }
 
   private toMessage(error: unknown): string {
-    return error instanceof Error ? error.message : "Unknown SQLite explorer error.";
+    return error instanceof Error ? error.message : "Unknown database browser error.";
   }
 }
