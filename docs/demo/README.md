@@ -1,33 +1,36 @@
-# Demo database
+# Demo databases
 
-`obsidian-sqlite-demo.sqlite` is a synthetic SQLite database for screenshots, videos, and plugin testing.
+Two folders of example notes, each with its own database. Copy a whole folder into a vault that has SQLite Explorer enabled, then open its main note.
 
-It contains non-confidential sample infrastructure data:
+## Reading log
 
-- `servers`
-- `services`
-- `incidents`
-- `maintenance_windows`
+Personal tracking, in [`reading-log`](./reading-log). Open the note **Reading log**.
 
-Useful demo queries:
+| Table | Contents |
+|-------|----------|
+| `books` | 16 classics with genre, page count, status and rating |
+| `authors` | Their 11 authors |
+| `reading_sessions` | Pages and minutes per reading day in 2025 |
+| `book_overview` | View with one row per book, including totals |
 
-```sql
-SELECT hostname, role, ip_address, status
-FROM servers
-ORDER BY hostname;
-```
+The books and authors are real. Page counts are approximate, and the reading history and ratings are made up.
 
-```sql
-SELECT s.name, s.owner, COUNT(i.id) AS open_incidents
-FROM services s
-LEFT JOIN incidents i ON i.service_id = s.id AND i.status != 'resolved'
-GROUP BY s.id
-ORDER BY open_incidents DESC, s.name;
-```
+## Infrastructure
 
-```sql
-SELECT severity, COUNT(*) AS count
-FROM incidents
-GROUP BY severity
-ORDER BY count DESC;
-```
+An inventory with monitoring data, in [`infrastructure`](./infrastructure). Open the note **Infrastructure**.
+
+| Table | Contents |
+|-------|----------|
+| `servers` | 16 servers with role, environment, hardware and cost |
+| `services` | 6 services with owner and tier |
+| `service_servers` | Which services run on which servers |
+| `incidents` | 23 incidents from November 2025 to April 2026 |
+| `maintenance_windows` | Past and planned maintenance |
+| `daily_metrics` | CPU, memory and disk use per server and day, from 21 January to 21 April 2026 |
+| `latest_metrics` | View with the most recent metrics of each server |
+
+All of it is made up.
+
+## Changing the data
+
+Edit the files in `scripts/demo` and run `npm run build:demo`. The tests run every query in these notes and in the main README against the databases.

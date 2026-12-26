@@ -37,7 +37,17 @@ npm run dev      # watch mode — rebuilds on file changes
 npm run lint     # ESLint check
 npm run typecheck
 npm test         # run unit tests (needs Node 24)
+npm run build:demo  # rebuild the demo databases (needs Node 24)
 ```
+
+## Try the demo
+
+[`docs/demo`](./docs/demo) has two folders of example notes, each with its own database:
+
+- **`reading-log`**: books, authors and reading sessions. Open the note **Reading log**.
+- **`infrastructure`**: servers, services, incidents and daily metrics. Open the note **Infrastructure**.
+
+Copy a whole folder to the top level of your vault to try it. The examples below use the reading log, so you can paste them into any note.
 
 ## Database Browser View
 
@@ -64,11 +74,11 @@ Embed a live database query in any note using a fenced `sqlite-query` block. Blo
 
 ````markdown
 ```sqlite-query
-source: Assets/data.sqlite
+source: /reading-log/reading.sqlite
 sql: |
-  SELECT name, population
-  FROM cities
-  ORDER BY population DESC
+  SELECT title, published, pages
+  FROM books
+  ORDER BY published
 ```
 ````
 
@@ -86,11 +96,11 @@ sql: |
 
 - **Vault-root path**: prefix with `/` — the leading slash is stripped and the path is resolved from the vault root.
   ```
-  source: /Assets/databases/inventory.sqlite
+  source: /reading-log/reading.sqlite
   ```
 - **Note-relative path**: no leading slash — resolved relative to the folder containing the note.
   ```
-  source: ../data/inventory.sqlite
+  source: ../reading.sqlite
   ```
 
 ### Using note properties
@@ -99,15 +109,15 @@ Write `:name` in the SQL to use a property of the note. This makes one query reu
 
 ````markdown
 ---
-hostname: web-01
+author: "[[Jane Austen]]"
 ---
 
 ```sqlite-query
-source: /data/infrastructure.sqlite
+source: /reading-log/reading.sqlite
 sql: |
-  SELECT role, ip_address, status
-  FROM servers
-  WHERE hostname = :hostname
+  SELECT title, status, rating
+  FROM book_overview
+  WHERE author = :author
 ```
 ````
 
@@ -116,8 +126,8 @@ The block updates when the property changes. Values are passed to SQLite separat
 - Names are not case-sensitive. Spaces and hyphens become underscores, so `Due date` is `:due_date`.
 - `:note_name`, `:note_path` and `:note_folder` are always available.
 - Checkboxes are `1` or `0`, and empty properties are `NULL`.
-- A link such as `[[web-01]]` is passed as `web-01`.
-- Lists are passed as JSON: `WHERE tag IN (SELECT value FROM json_each(:tags))`.
+- A link such as `[[Jane Austen]]` is passed as `Jane Austen`.
+- Lists are passed as JSON: `WHERE genre IN (SELECT value FROM json_each(:genres))`.
 - A property the note does not have is reported as an error.
 
 ### Linking to notes
@@ -126,17 +136,17 @@ List columns in `links` to turn their values into links to the notes with those 
 
 ````markdown
 ```sqlite-query
-source: /data/infrastructure.sqlite
-links: hostname, owner
+source: /reading-log/reading.sqlite
+links: title, author
 sql: |
-  SELECT hostname, owner, status
-  FROM servers
+  SELECT title, author, status
+  FROM book_overview
 ```
 ````
 
-- `web-01` links to `web-01.md`, wherever it is in the vault. Paths such as `Servers/web-01` and values stored as `[[web-01]]` work too.
+- `Emma` links to `Emma.md`, wherever it is in the vault. Paths such as `Books/Emma` and values stored as `[[Emma]]` work too.
 - Values without a matching note stay plain text. Refresh the block after creating a note to link it.
-- Use the column name shown in the result, so `links: host` for `SELECT hostname AS host`.
+- Use the column name shown in the result, so `links: book` for `SELECT title AS book`.
 - **Embed** writes real links into the snapshot, so they appear in backlinks and the graph. Links in a live block do not.
 
 ### Automatic refresh
@@ -149,11 +159,13 @@ With `refresh: auto`, a block re-runs its query when the database file or its `-
 
 ````markdown
 ```sqlite-query
-source: /data/shop.sqlite
+source: /reading-log/reading.sqlite
 view: table
 sql: |
-  SELECT product, price, stock
-  FROM inventory
+  SELECT title, genre, rating
+  FROM books
+  WHERE status = 'finished'
+  ORDER BY rating DESC
   LIMIT 10
 ```
 ````
@@ -162,12 +174,12 @@ sql: |
 
 ````markdown
 ```sqlite-query
-source: /data/shop.sqlite
+source: /reading-log/reading.sqlite
 view: list
 sql: |
   SELECT *
-  FROM products
-  WHERE id = 42
+  FROM book_overview
+  WHERE title = 'Dracula'
 ```
 ````
 
@@ -175,10 +187,10 @@ sql: |
 
 ````markdown
 ```sqlite-query
-source: /data/shop.sqlite
+source: /reading-log/reading.sqlite
 view: value
 sql: |
-  SELECT COUNT(*) FROM orders WHERE status = 'pending'
+  SELECT COUNT(*) FROM books WHERE status = 'to read'
 ```
 ````
 
@@ -186,20 +198,20 @@ sql: |
 
 ````markdown
 ```sqlite-query
-source: /data/shop.sqlite
+source: /reading-log/reading.sqlite
 view: line
 sql: |
-  SELECT date(created_at) AS day,
-         COUNT(*) AS orders,
-         SUM(status = 'returned') AS returned
-  FROM orders
-  GROUP BY day
+  SELECT strftime('%Y-%m', read_on) AS month,
+         SUM(pages) AS pages,
+         SUM(minutes) AS minutes
+  FROM reading_sessions
+  GROUP BY month
 ```
 ````
 
 - Use `bar` to compare named things. Bars keep the order of the query, so add `ORDER BY` to rank them. Labels can be [linked to notes](#linking-to-notes).
 - Use `line` for change over time. Dates such as `2026-04-21` or `2026-04-21 08:15:00` and numbers are placed to scale, other labels are evenly spaced. `NULL` leaves a gap in the line.
-- To split one column into several series, use one expression per series, such as `SUM(severity = 'major') AS major`.
+- To split one column into several series, use one expression per series, such as `SUM(genre = 'Horror') AS horror`.
 - **Show data** below the chart opens the values as a table. **Embed** saves that table, not the chart.
 
 ### Refresh and Embed buttons

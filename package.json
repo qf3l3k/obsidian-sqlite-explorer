@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.eslint.json",
     "lint": "eslint src/ tests/",
     "lint:fix": "eslint src/ tests/ --fix",
-    "test": "node scripts/run-tests.mjs"
+    "test": "node scripts/run-tests.mjs",
+    "build:demo": "node scripts/build-demo.mjs"
   },
   "keywords": [
     "obsidian",

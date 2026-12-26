@@ -7,6 +7,7 @@ All notable changes to this project will be documented in this file.
 ### Added
 
 - `view: bar` and `view: line` show `sqlite-query` results as charts.
+- `docs/demo` has two sets of example notes with their own databases: a reading log, which the README examples also use, and an infrastructure inventory.
 
 ## [0.7.0] - 2026-12-26
 
