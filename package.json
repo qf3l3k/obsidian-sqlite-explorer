@@ -1,6 +1,6 @@
 {
   "name": "sqlite-explorer",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Browse SQLite databases from your vault, query tables, and embed live results in notes.",
   "main": "main.js",
   "type": "module",
