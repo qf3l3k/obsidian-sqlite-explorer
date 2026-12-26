@@ -56,5 +56,6 @@ The current tests focus on the most critical pure logic:
 - SQL validator rules
 - `sqlite-query` block parser behavior
 - Database sessions and WAL merging, against real SQLite files
+- Every query in the README and the demo notes, against the databases in `docs/demo`
 
 These tests live under `tests/` and run through Node's built-in test runner. `scripts/run-tests.mjs` bundles them first, replacing `obsidian` with a stub. They need Node 24 for `node:sqlite`.
