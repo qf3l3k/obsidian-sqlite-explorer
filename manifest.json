@@ -1,9 +1,9 @@
 {
   "id": "sqlite-explorer",
   "name": "SQLite Explorer",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "minAppVersion": "1.8.3",
-  "description": "Open a SQLite database from a vault path, list user tables, and preview rows.",
+  "description": "Browse SQLite databases from your vault, query tables, and embed live results in notes.",
   "author": "qf3l3k",
   "authorUrl": "https://github.com/qf3l3k",
   "fundingUrl": {

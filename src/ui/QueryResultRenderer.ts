@@ -109,7 +109,7 @@ export function renderCell(td: HTMLElement, value: SqlValue): void {
     return;
   }
 
-  if (typeof value === "number") {
+  if (typeof value === "number" || typeof value === "bigint") {
     td.addClass("sqlite-cell-num");
     td.setText(`${value}`);
     return;

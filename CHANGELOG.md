@@ -2,6 +2,26 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.6.1] - 2026-12-26
+
+### Added
+
+- Views are listed after tables in the table selector.
+
+### Changed
+
+- The plugin description now mentions querying and embedding results in notes.
+
+### Fixed
+
+- Databases in WAL mode no longer miss transactions that have not been checkpointed yet.
+- Integers beyond 2^53 are shown and exported with all their digits.
+- Valid queries are no longer rejected for using `replace()`, names such as `release`, or a comment after the final semicolon.
+- Empty tables and queries without rows show their column headers.
+- The row limit now also stops reading early for queries with a `LIMIT` in a subquery or a trailing comment.
+- A table that cannot be read no longer blocks the rest of the database browser.
+- A failed refresh keeps the previously loaded data usable.
+
 ## [0.6.0] - 2026-04-21
 
 ### Changed

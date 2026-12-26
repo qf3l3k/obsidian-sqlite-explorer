@@ -1,7 +1,7 @@
 import { FileView, Notice, TFile, WorkspaceLeaf } from "obsidian";
 import { SQLITE_DATABASE_VIEW_TYPE } from "../constants";
 import type { SqlitePlugin } from "../main";
-import type { QueryResult, SqliteDatabaseSession, TablePreview } from "../sqlite/SqliteService";
+import type { DatabaseObject, QueryResult, SqliteDatabaseSession, TablePreview } from "../sqlite/SqliteService";
 import type { SqlValue } from "sql.js";
 import { copyResultAsMarkdownTable, exportResultAsCsv } from "./exportHelpers";
 import { renderSchemaPanel } from "./SchemaPanel";
@@ -106,7 +106,7 @@ export class SqliteDatabaseView extends FileView {
     const { contentEl } = this;
     contentEl.empty();
 
-    const tables = session.listUserTables();
+    const tables = session.listTablesAndViews();
     this.selectedTable = this.resolveSelectedTable(tables);
     if (this.selectedTable) {
       await this.plugin.setLastSelectedTable(file.path, this.selectedTable);
@@ -119,7 +119,7 @@ export class SqliteDatabaseView extends FileView {
 
     if (tables.length === 0 || !this.selectedTable) {
       body.createEl("p", {
-        text: "No user tables were found in this database.",
+        text: "No user tables or views were found in this database.",
         cls: "sqlite-muted"
       });
       return;
@@ -129,10 +129,21 @@ export class SqliteDatabaseView extends FileView {
       this.queryText = this.buildDefaultQuery(this.selectedTable);
     }
 
-    const preview = session.previewTable(this.selectedTable, this.plugin.settings.previewLimit);
-    const result = this.queryResult ?? preview;
+    // A view over a missing table, or a virtual table sql.js has no module for,
+    // cannot be read. Keep the toolbar usable so another table can be selected.
+    let result: QueryResult | null = this.queryResult;
+    let previewError: string | null = null;
+    if (!result) {
+      try {
+        result = session.previewTable(this.selectedTable, this.plugin.settings.previewLimit);
+      } catch (error) {
+        previewError = this.toMessage(error);
+      }
+    }
 
-    this.renderActiveQuery(chrome, result);
+    if (result) {
+      this.renderActiveQuery(chrome, result);
+    }
 
     if (this.isQueryRunnerVisible) {
       renderQueryRunnerPanel(chrome, {
@@ -155,6 +166,14 @@ export class SqliteDatabaseView extends FileView {
 
     if (this.isSchemaVisible) {
       renderSchemaPanel(body, schema);
+    }
+
+    if (!result) {
+      body.createEl("p", {
+        text: `Could not read ${this.selectedTable}: ${previewError ?? "unknown error"}`,
+        cls: "sqlite-query-error"
+      });
+      return;
     }
 
     const { copyButton, exportButton } = this.renderResultHeader(body, result);
@@ -187,16 +206,16 @@ export class SqliteDatabaseView extends FileView {
 
   // Picks the current table from the available list, falling back to the
   // first table if the previously selected one is no longer present.
-  private resolveSelectedTable(tables: string[]): string | null {
-    return this.selectedTable && tables.includes(this.selectedTable)
+  private resolveSelectedTable(tables: DatabaseObject[]): string | null {
+    return this.selectedTable && tables.some((table) => table.name === this.selectedTable)
       ? this.selectedTable
-      : tables[0] ?? null;
+      : tables[0]?.name ?? null;
   }
 
   // Single toolbar row: file meta (name + table count) + table selector on
   // the left; Refresh + stable Schema/Query toggles on the right.
   // Copy and Export live in the result header instead, closer to the data.
-  private renderToolbar(chrome: HTMLElement, tables: string[]): void {
+  private renderToolbar(chrome: HTMLElement, tables: DatabaseObject[]): void {
     const toolbar = chrome.createDiv({ cls: "sqlite-toolbar" });
     const leftGroup = toolbar.createDiv({ cls: "sqlite-toolbar-group sqlite-toolbar-group-grow" });
 
@@ -207,7 +226,7 @@ export class SqliteDatabaseView extends FileView {
     });
     const pill = leftGroup.createDiv({ cls: "sqlite-meta-pill" });
     pill.createEl("span", { text: "Tables", cls: "sqlite-meta-pill-label" });
-    pill.createEl("span", { text: `${tables.length}`, cls: "sqlite-meta-pill-value" });
+    pill.createEl("span", { text: `${tables.filter((table) => table.type === "table").length}`, cls: "sqlite-meta-pill-value" });
 
     // Table selector
     const selectorWrap = leftGroup.createDiv({ cls: "sqlite-selector-wrap" });
@@ -216,9 +235,9 @@ export class SqliteDatabaseView extends FileView {
     const selectorField = selectorWrap.createDiv({ cls: "sqlite-selector-field" });
     const selector = selectorField.createEl("select", { cls: "sqlite-selector" });
     selector.disabled = tables.length === 0;
-    for (const tableName of tables) {
-      const option = selector.createEl("option", { text: tableName, value: tableName });
-      option.selected = tableName === this.selectedTable;
+    for (const { name, type } of tables) {
+      const option = selector.createEl("option", { text: type === "view" ? `${name} (view)` : name, value: name });
+      option.selected = name === this.selectedTable;
     }
     selector.onchange = async () => {
       this.selectedTable = selector.value || null;
@@ -385,8 +404,8 @@ export class SqliteDatabaseView extends FileView {
       if (bVal === null || bVal === undefined) return -1;
 
       const cmp =
-        typeof aVal === "number" && typeof bVal === "number"
-          ? aVal - bVal
+        this.isNumeric(aVal) && this.isNumeric(bVal)
+          ? Number(aVal > bVal) - Number(aVal < bVal)
           : this.sortableText(aVal).localeCompare(this.sortableText(bVal), undefined, { numeric: true, sensitivity: "base" });
 
       return this.sortDirection === "desc" ? -cmp : cmp;
@@ -436,6 +455,10 @@ export class SqliteDatabaseView extends FileView {
     const message = this.toMessage(error);
     this.renderEmptyState(message);
     new Notice(message);
+  }
+
+  private isNumeric(value: SqlValue): value is number | bigint {
+    return typeof value === "number" || typeof value === "bigint";
   }
 
   private sortableText(value: SqlValue): string {

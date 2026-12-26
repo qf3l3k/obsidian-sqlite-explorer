@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validateReadOnlySql } from "../src/sqlite/sqlValidation.ts";
+import { validateReadOnlySql } from "../src/sqlite/sqlValidation";
 
 test("accepts a simple SELECT query", () => {
   const result = validateReadOnlySql("SELECT * FROM servers");
@@ -34,7 +34,7 @@ test("rejects write statements", () => {
 
 test("rejects blocked keywords inside query body", () => {
   assert.throws(
-    () => validateReadOnlySql("WITH x AS (SELECT 1) SELECT * FROM x PRAGMA cache_size"),
+    () => validateReadOnlySql("WITH x AS (SELECT 1) DELETE FROM servers"),
     /blocked SQL keyword/i
   );
 });
@@ -82,4 +82,27 @@ test("still rejects DROP outside any quotes", () => {
     () => validateReadOnlySql(`SELECT * FROM t UNION ALL SELECT * FROM (DROP TABLE t)`),
     /blocked SQL keyword/i
   );
+});
+
+test("accepts words that are only keywords in other statements", () => {
+  for (const sql of ["SELECT replace(name, 'a', 'b') FROM t", "SELECT 1 AS release", "SELECT begin FROM shifts"]) {
+    assert.equal(validateReadOnlySql(sql).normalizedSql, sql);
+  }
+});
+
+test("drops a trailing semicolon followed by a comment", () => {
+  assert.equal(validateReadOnlySql("SELECT 1; -- done;").normalizedSql, "SELECT 1");
+});
+
+test("does not treat comment markers inside strings as comments", () => {
+  assert.throws(() => validateReadOnlySql("SELECT '--'; DROP TABLE t"), /single SQL statement/i);
+  assert.equal(validateReadOnlySql("SELECT '/*', '*/'").normalizedSql, "SELECT '/*', '*/'");
+});
+
+test("ignores quotes inside comments", () => {
+  assert.throws(() => validateReadOnlySql("SELECT 1 -- don't\n; DROP TABLE t -- '"), /single SQL statement/i);
+});
+
+test("rejects REPLACE INTO after WITH", () => {
+  assert.throws(() => validateReadOnlySql("WITH x AS (SELECT 1) REPLACE INTO t SELECT * FROM x"), /REPLACE INTO/);
 });

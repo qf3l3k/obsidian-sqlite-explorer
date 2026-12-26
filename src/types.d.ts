@@ -4,15 +4,23 @@ declare module "*.wasm" {
 }
 
 declare module "sql.js" {
-  export type SqlValue = string | number | Uint8Array | null;
+  export type SqlValue = string | number | bigint | Uint8Array | null;
 
   export interface QueryExecResult {
     columns: string[];
     values: SqlValue[][];
   }
 
+  export interface Statement {
+    step(): boolean;
+    get(params?: null, config?: { useBigInt?: boolean }): SqlValue[];
+    getColumnNames(): string[];
+    free(): boolean;
+  }
+
   export interface Database {
     exec(sql: string): QueryExecResult[];
+    prepare(sql: string): Statement;
     close(): void;
   }
 

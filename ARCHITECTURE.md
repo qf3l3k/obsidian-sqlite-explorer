@@ -24,7 +24,8 @@ The plugin is organized around a few clear module boundaries:
 ## Core Rules
 
 - `SqliteDatabaseSession` is the source of truth for query execution.
-- `validateReadOnlySql` is the single place where read-only SQL rules are enforced.
+- `validateReadOnlySql` is the single place for SQL rules shown to users. Sessions also set `PRAGMA query_only`, so SQLite itself rejects writes.
+- `readDatabaseImage` is the only way database files are read. It merges the `-wal` file in memory and never writes to disk.
 - UI modules call shared SQLite/session methods instead of implementing their own SQL behavior.
 - Reading-view `sqlite-query` blocks and the database browser share the same query safety rules and result limits.
 
@@ -49,5 +50,6 @@ The current tests focus on the most critical pure logic:
 
 - SQL validator rules
 - `sqlite-query` block parser behavior
+- Database sessions and WAL merging, against real SQLite files
 
-These tests live under `tests/` and run through Node's built-in test runner.
+These tests live under `tests/` and run through Node's built-in test runner. `scripts/run-tests.mjs` bundles them first, replacing `obsidian` with a stub. They need Node 24 for `node:sqlite`.

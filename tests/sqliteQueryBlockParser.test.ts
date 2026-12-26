@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseSqliteQueryBlock } from "../src/blocks/sqliteQueryBlockParser.ts";
+import { parseSqliteQueryBlock } from "../src/blocks/sqliteQueryBlockParser";
 
 test("parses a complete sqlite-query block", () => {
   const block = parseSqliteQueryBlock(`
