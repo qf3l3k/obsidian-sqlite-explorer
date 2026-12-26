@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- `sqlite-query` blocks can use note properties as `:name` parameters, and update when those properties change.
+- `refresh: auto` re-runs a `sqlite-query` block when its database file changes.
+
+### Changed
+
+- Refreshing a `sqlite-query` block keeps the old result visible until the new one is ready.
+- Queries using `?`, `@name` or `$name` now show an error. They were silently treated as `NULL` before.
+
 ## [0.6.1] - 2026-12-26
 
 ### Added

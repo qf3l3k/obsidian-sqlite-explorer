@@ -41,8 +41,10 @@ The plugin is organized around a few clear module boundaries:
 
 1. `sqliteQueryBlockParser` parses fenced block fields.
 2. `SqliteQueryBlockRenderer` resolves the vault-relative database path.
-3. A shared session is opened via the plugin, the query is executed through `runReadOnlyQuery`, and the result is rendered.
-4. `Embed` rewrites the note with a static markdown snapshot.
+3. `buildNoteParameters` turns the note's properties into values for `:name` parameters, which are bound and never inserted into the SQL text.
+4. A shared session is opened via the plugin, the query is executed through `runReadOnlyQuery`, and the result is rendered.
+5. The block renders again when a property it uses changes and, with `refresh: auto`, when the database file changes.
+6. `Embed` rewrites the note with a static markdown snapshot.
 
 ## Testing
 

@@ -12,6 +12,7 @@ declare module "sql.js" {
   }
 
   export interface Statement {
+    bind(values: Record<string, SqlValue>): boolean;
     step(): boolean;
     get(params?: null, config?: { useBigInt?: boolean }): SqlValue[];
     getColumnNames(): string[];

@@ -106,3 +106,21 @@ test("ignores quotes inside comments", () => {
 test("rejects REPLACE INTO after WITH", () => {
   assert.throws(() => validateReadOnlySql("WITH x AS (SELECT 1) REPLACE INTO t SELECT * FROM x"), /REPLACE INTO/);
 });
+
+test("finds named parameters outside strings and comments", () => {
+  const { parameterNames } = validateReadOnlySql(
+    "SELECT ':no', \":no\" FROM t WHERE a = :host AND b=:größe AND c = :host -- :no"
+  );
+  assert.deepEqual(parameterNames, ["host", "größe"]);
+});
+
+test("allows parameters named like blocked keywords", () => {
+  assert.deepEqual(validateReadOnlySql("SELECT :update").parameterNames, ["update"]);
+});
+
+test("rejects parameter styles that would silently be NULL", () => {
+  for (const sql of ["SELECT ?", "SELECT ?1", "SELECT @a", "SELECT $a"]) {
+    assert.throws(() => validateReadOnlySql(sql), /Use :name/);
+  }
+  assert.doesNotThrow(() => validateReadOnlySql("SELECT a$b, data ->> '$.x' FROM t"));
+});

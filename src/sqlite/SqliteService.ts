@@ -6,6 +6,11 @@ import { DEFAULT_LIMIT, SUPPORTED_EXTENSION_SET } from "../constants";
 import { readDatabaseImage } from "./databaseFile";
 import { validateReadOnlySql } from "./sqlValidation";
 
+export type SqlParameterValue = string | number | null;
+
+/** Values for `:name` parameters, keyed by lowercase name. */
+export type SqlParameters = Map<string, SqlParameterValue>;
+
 export interface DatabaseObject {
   name: string;
   type: "table" | "view";
@@ -120,11 +125,21 @@ export class SqliteDatabaseSession {
     }
   }
 
-  runReadOnlyQuery(sql: string, maxRows = Number.POSITIVE_INFINITY): QueryResult {
-    const { normalizedSql } = validateReadOnlySql(sql);
+  /**
+   * Runs a single SELECT statement.
+   *
+   * @param sql - The query, which may contain `:name` parameters
+   * @param maxRows - Reading stops after this many rows
+   * @param parameters - Parameter values. Leave out where parameters are not supported
+   * @throws {Error} If the SQL is not allowed or a parameter has no value
+   */
+  runReadOnlyQuery(sql: string, maxRows = Number.POSITIVE_INFINITY, parameters?: SqlParameters): QueryResult {
+    const { normalizedSql, parameterNames } = validateReadOnlySql(sql);
     const safeMaxRows = Number.isFinite(maxRows) && maxRows > 0 ? Math.floor(maxRows) : Number.POSITIVE_INFINITY;
 
-    return { ...this.readRows(normalizedSql, safeMaxRows), sql: normalizedSql };
+    const bindings = this.resolveBindings(parameterNames, parameters);
+
+    return { ...this.readRows(normalizedSql, safeMaxRows, bindings), sql: normalizedSql };
   }
 
   async refresh(): Promise<void> {
@@ -145,15 +160,35 @@ export class SqliteDatabaseSession {
     return database;
   }
 
+  // SQLite treats parameters without a value as NULL, which would silently
+  // return wrong results, so missing ones are reported instead.
+  private resolveBindings(names: string[], parameters?: SqlParameters): Record<string, SqlParameterValue> {
+    const bindings: Record<string, SqlParameterValue> = {};
+    for (const name of names) {
+      if (!parameters) {
+        throw new Error(`:${name} has no value here. Parameters only work in sqlite-query blocks.`);
+      }
+
+      const value = parameters.get(name.toLowerCase());
+      if (value === undefined) {
+        throw new Error(`No value for :${name}. Add a "${name}" property to this note.`);
+      }
+      bindings[`:${name}`] = value;
+    }
+    return bindings;
+  }
+
   // Steps through the statement instead of adding a LIMIT to the SQL, so the
   // cap holds for any query and columns are known even without rows.
   private readRows(
     sql: string,
-    maxRows = Number.POSITIVE_INFINITY
+    maxRows = Number.POSITIVE_INFINITY,
+    bindings: Record<string, SqlParameterValue> = {}
   ): Pick<QueryResult, "columns" | "rows" | "truncated"> {
     const statement = this.getDatabase().prepare(sql);
 
     try {
+      statement.bind(bindings);
       const columns = statement.getColumnNames();
       const rows: SqlValue[][] = [];
       while (statement.step()) {

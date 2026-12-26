@@ -1,6 +1,6 @@
 import { TFile, normalizePath } from "obsidian";
 import type { App, MarkdownSectionInformation } from "obsidian";
-import type { QueryResult } from "../sqlite/SqliteService";
+import type { QueryResult, SqlParameters } from "../sqlite/SqliteService";
 import type { SqliteQueryBlock } from "./sqliteQueryBlockParser";
 import { formatCellAsText } from "../ui/exportHelpers";
 
@@ -10,7 +10,8 @@ export async function embedSqliteQuerySnapshot(
   section: MarkdownSectionInformation,
   block: SqliteQueryBlock,
   resolvedSource: string,
-  result: QueryResult
+  result: QueryResult,
+  parameters: SqlParameters
 ): Promise<void> {
   const file = app.vault.getAbstractFileByPath(normalizePath(sourcePath));
   if (!(file instanceof TFile)) {
@@ -18,18 +19,24 @@ export async function embedSqliteQuerySnapshot(
   }
 
   const current = await app.vault.read(file);
-  const replacement = buildEmbeddedMarkdown(block, resolvedSource, result);
+  const replacement = buildEmbeddedMarkdown(block, resolvedSource, result, parameters);
   const updated = replaceSection(current, section, replacement);
   await app.vault.modify(file, updated);
 }
 
-function buildEmbeddedMarkdown(block: SqliteQueryBlock, resolvedSource: string, result: QueryResult): string {
+function buildEmbeddedMarkdown(
+  block: SqliteQueryBlock,
+  resolvedSource: string,
+  result: QueryResult,
+  parameters: SqlParameters
+): string {
   const timestamp = new Date().toISOString();
   const parts = [
     "> [!info] Embedded SQLite Query",
     `> Source: \`${resolvedSource}\``,
     `> View: \`${block.view}\``,
     `> Embedded: \`${timestamp}\``,
+    ...[...parameters].map(([name, value]) => `> Parameter: \`:${name} = ${JSON.stringify(value).replace(/`/g, "'")}\``),
     "> SQL:",
     "> ```sql",
     ...block.sql.split("\n").map((line) => `> ${line}`),

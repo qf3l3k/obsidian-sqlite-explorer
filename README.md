@@ -79,7 +79,7 @@ sql: |
 | `source` | Yes | — | Path to the database file (see [Path resolution](#path-resolution)) |
 | `sql` | Yes | — | The SQL query to execute (must be a `SELECT` or `WITH … SELECT`) |
 | `view` | No | `table` | Display mode: `table`, `list`, or `value` |
-| `refresh` | No | `manual` | Refresh behaviour — currently only `manual` is supported |
+| `refresh` | No | `manual` | `manual` re-runs the query only when the note is rendered or you click **Refresh**. `auto` also re-runs it when the database file changes (see [Automatic refresh](#automatic-refresh)) |
 
 ### Path resolution
 
@@ -91,6 +91,37 @@ sql: |
   ```
   source: ../data/inventory.sqlite
   ```
+
+### Using note properties
+
+Write `:name` in the SQL to use a property of the note. This makes one query reusable across notes, for example in a template:
+
+````markdown
+---
+hostname: web-01
+---
+
+```sqlite-query
+source: /data/infrastructure.sqlite
+sql: |
+  SELECT role, ip_address, status
+  FROM servers
+  WHERE hostname = :hostname
+```
+````
+
+The block updates when the property changes. Values are passed to SQLite separately from the SQL, so quotes and other special characters are safe. Do not put quotes around `:name`.
+
+- Names are not case-sensitive. Spaces and hyphens become underscores, so `Due date` is `:due_date`.
+- `:note_name`, `:note_path` and `:note_folder` are always available.
+- Checkboxes are `1` or `0`, and empty properties are `NULL`.
+- A link such as `[[web-01]]` is passed as `web-01`.
+- Lists are passed as JSON: `WHERE tag IN (SELECT value FROM json_each(:tags))`.
+- A property the note does not have is reported as an error.
+
+### Automatic refresh
+
+With `refresh: auto`, a block re-runs its query when the database file or its `-wal` file changes, at most once per second. The file must be in a folder that Obsidian shows, because Obsidian does not report changes in hidden folders.
 
 ### View modes
 

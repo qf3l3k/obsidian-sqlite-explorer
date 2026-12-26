@@ -6,8 +6,14 @@ const BLOCKED_KEYWORDS = ["insert", "update", "delete", "create", "alter", "drop
 const LITERALS_AND_COMMENTS =
   /'(?:[^']|'')*'|"(?:[^"]|"")*"|`(?:[^`]|``)*`|\[[^\]]*\]|--[^\n]*|\/\*[\s\S]*?(?:\*\/|$)/g;
 
+const NAMED_PARAMETER = /:([\p{L}_][\p{L}\p{N}_]*)/gu;
+// SQLite would silently treat these as NULL, since only :name gets a value.
+const UNSUPPORTED_PARAMETER = /\?|@|(?<![\p{L}\p{N}_$])\$[\p{L}_]/u;
+
 export interface ValidatedSql {
   normalizedSql: string;
+  /** Names used as `:name`, without the colon and without duplicates. */
+  parameterNames: string[];
 }
 
 /**
@@ -39,8 +45,13 @@ export function validateReadOnlySql(sql: string): ValidatedSql {
     throw new Error("WITH queries must ultimately produce a SELECT result.");
   }
 
+  if (UNSUPPORTED_PARAMETER.test(statement)) {
+    throw new Error("Unsupported parameter syntax. Use :name to refer to a note property.");
+  }
+
+  const withoutParameters = statement.replace(NAMED_PARAMETER, " ");
   for (const keyword of BLOCKED_KEYWORDS) {
-    if (new RegExp(`\\b${keyword}\\b`, "i").test(statement)) {
+    if (new RegExp(`\\b${keyword}\\b`, "i").test(withoutParameters)) {
       throw new Error(`Blocked SQL keyword detected: ${keyword.toUpperCase()}`);
     }
   }
@@ -49,7 +60,8 @@ export function validateReadOnlySql(sql: string): ValidatedSql {
     throw new Error("Blocked SQL keyword detected: REPLACE INTO");
   }
 
-  return { normalizedSql: sql.slice(0, end).trim() };
+  const parameterNames = [...new Set([...statement.matchAll(NAMED_PARAMETER)].map(([, name]) => name))];
+  return { normalizedSql: sql.slice(0, end).trim(), parameterNames };
 }
 
 // Blanks out comments and quoted text without changing any offsets. Both are
