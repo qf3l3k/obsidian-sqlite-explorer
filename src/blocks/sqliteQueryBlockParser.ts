@@ -1,4 +1,6 @@
-export type SqliteQueryViewMode = "table" | "list" | "value";
+const VIEW_MODES = ["table", "list", "value", "bar", "line"] as const;
+
+export type SqliteQueryViewMode = (typeof VIEW_MODES)[number];
 export type SqliteQueryRefreshMode = "manual" | "auto";
 
 export interface SqliteQueryBlock {
@@ -61,9 +63,10 @@ export function parseSqliteQueryBlock(source: string): SqliteQueryBlock {
     throw new Error("sqlite-query block requires a sql field.");
   }
 
-  const view = (fields.get("view") ?? "table").toLowerCase();
-  if (view !== "table" && view !== "list" && view !== "value") {
-    throw new Error("sqlite-query view must be one of: table, list, value.");
+  const requestedView = (fields.get("view") ?? "table").toLowerCase();
+  const view = VIEW_MODES.find((mode) => mode === requestedView);
+  if (!view) {
+    throw new Error(`sqlite-query view must be one of: ${VIEW_MODES.join(", ")}.`);
   }
 
   const refresh = (fields.get("refresh") ?? "manual").toLowerCase();

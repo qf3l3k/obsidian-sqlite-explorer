@@ -1,6 +1,9 @@
 import type { QueryResult } from "../sqlite/SqliteService";
 import type { SqliteQueryViewMode } from "../blocks/sqliteQueryBlockParser";
 import type { SqlValue } from "sql.js";
+import { buildChartData } from "../charts/chartData";
+import { renderBarChart } from "../charts/renderBarChart";
+import { renderLineChart } from "../charts/renderLineChart";
 
 /** Lets a caller render some values as links. Returns false to use the normal rendering. */
 export interface CellLinks {
@@ -20,10 +23,34 @@ export function renderQueryResult(
     case "value":
       renderValue(container, result, links);
       return;
+    case "bar":
+    case "line":
+      renderChart(container, result, view, links);
+      return;
     case "table":
     default:
       renderTable(container, result, links);
   }
+}
+
+function renderChart(container: HTMLElement, result: QueryResult, view: "bar" | "line", links: CellLinks): void {
+  if (result.rows.length === 0) {
+    container.createEl("p", { text: "Query returned no rows.", cls: "sqlite-muted sqlite-block-note" });
+    return;
+  }
+
+  // Read the data first, so that an unsuitable result leaves nothing half drawn.
+  const data = buildChartData(result);
+  const chart = container.createDiv({ cls: "sqlite-chart" });
+  if (view === "bar") {
+    renderBarChart(chart, data, links);
+  } else {
+    renderLineChart(chart, data);
+  }
+
+  const details = container.createEl("details", { cls: "sqlite-chart-data" });
+  details.createEl("summary", { text: "Show data" });
+  renderTable(details, result, links);
 }
 
 function renderTable(container: HTMLElement, result: QueryResult, links: CellLinks): void {

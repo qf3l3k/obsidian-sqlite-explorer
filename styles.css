@@ -568,3 +568,264 @@
 .sqlite-empty-state {
   padding: 24px 20px;
 }
+
+/* Charts. Both palettes keep neighbouring series apart for color blind readers. */
+.sqlite-chart {
+  --sqlite-series-1: #257de0;
+  --sqlite-series-2: #f47230;
+  --sqlite-series-3: #00b894;
+  --sqlite-series-4: #f2a600;
+  --sqlite-series-5: #ee7fac;
+  --sqlite-series-6: #008a17;
+  --sqlite-series-7: #6a4ce2;
+  --sqlite-series-8: #ec4647;
+  container-type: inline-size;
+  padding: 16px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+
+.theme-dark .sqlite-chart {
+  --sqlite-series-1: #338ced;
+  --sqlite-series-2: #e76624;
+  --sqlite-series-3: #00a888;
+  --sqlite-series-4: #d28e05;
+  --sqlite-series-5: #e24d8b;
+  --sqlite-series-6: #0aac23;
+  --sqlite-series-7: #9887ef;
+  --sqlite-series-8: #eb6263;
+}
+
+.sqlite-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-bottom: 14px;
+}
+
+.sqlite-chart-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sqlite-chart-key {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--series);
+}
+
+.sqlite-chart-bars {
+  display: grid;
+  grid-template-columns: fit-content(35%) 1fr;
+  gap: 8px 12px;
+  align-items: center;
+  max-height: 480px;
+  padding-block: 4px;
+  overflow-y: auto;
+}
+
+.sqlite-chart-bar-label {
+  overflow: hidden;
+  color: var(--text-normal);
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The padding is room for the value next to the longest bar. */
+.sqlite-chart-track {
+  padding-right: 72px;
+}
+
+.sqlite-chart-bars.has-negative-values .sqlite-chart-track {
+  padding-left: 72px;
+}
+
+.sqlite-chart-track-plot {
+  position: relative;
+  display: grid;
+  gap: 2px;
+}
+
+/* Extends into the row gap, so the baseline is one continuous line. */
+.sqlite-chart-track-plot::before {
+  position: absolute;
+  inset: -4px auto -4px var(--zero);
+  width: 1px;
+  background: var(--background-modifier-border-hover);
+  content: "";
+}
+
+.sqlite-chart-lane {
+  position: relative;
+  height: 16px;
+}
+
+.sqlite-chart-bar {
+  position: absolute;
+  inset: 0 auto 0 var(--start);
+  width: calc(var(--end) - var(--start));
+  border-radius: 0 4px 4px 0;
+  background: var(--series);
+}
+
+.sqlite-chart-lane.is-negative .sqlite-chart-bar {
+  border-radius: 4px 0 0 4px;
+}
+
+.sqlite-chart-lane:hover .sqlite-chart-bar {
+  filter: brightness(1.12);
+}
+
+.sqlite-chart-bar-value {
+  position: absolute;
+  top: 0;
+  left: calc(var(--end) + 6px);
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.sqlite-chart-lane.is-negative .sqlite-chart-bar-value {
+  right: calc(100% - var(--start) + 6px);
+  left: auto;
+}
+
+.sqlite-chart-plot {
+  position: relative;
+  height: 220px;
+  margin: 8px 40px 28px 52px;
+}
+
+.sqlite-chart-gridline {
+  position: absolute;
+  top: var(--y);
+  right: 0;
+  left: 0;
+  height: 1px;
+  background: var(--background-modifier-border);
+}
+
+.sqlite-chart-gridline.is-baseline {
+  background: var(--background-modifier-border-focus);
+}
+
+.sqlite-chart-y-label {
+  position: absolute;
+  right: calc(100% + 8px);
+  transform: translateY(-50%);
+  white-space: nowrap;
+}
+
+.sqlite-chart-x-label {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: var(--x);
+  overflow: hidden;
+  max-width: 84px;
+  transform: translateX(-50%);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@container (max-width: 420px) {
+  .sqlite-chart-x-label.is-optional {
+    display: none;
+  }
+}
+
+.sqlite-chart-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.sqlite-chart-lines path {
+  fill: none;
+  stroke: var(--series);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+
+.sqlite-chart-dot {
+  position: absolute;
+  top: var(--y);
+  left: var(--x);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  outline: 2px solid var(--background-primary);
+  background: var(--series);
+  transform: translate(-50%, -50%);
+}
+
+.sqlite-chart-readout {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.sqlite-chart-crosshair {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--x);
+  width: 1px;
+  background: var(--text-faint);
+}
+
+.sqlite-chart-tooltip {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: calc(var(--x) + 12px);
+  padding: 8px 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: var(--background-primary);
+  box-shadow: var(--shadow-s);
+  white-space: nowrap;
+}
+
+.sqlite-chart-tooltip.is-left {
+  right: calc(100% - var(--x) + 12px);
+  left: auto;
+}
+
+.sqlite-chart-tooltip-title {
+  margin-bottom: 4px;
+}
+
+.sqlite-chart-tooltip-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sqlite-chart-tooltip-row strong {
+  color: var(--text-normal);
+}
+
+.sqlite-chart-line-key {
+  width: 12px;
+  height: 2px;
+  background: var(--series);
+}
+
+.sqlite-chart-data {
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.sqlite-chart-data summary {
+  padding: 8px 16px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  cursor: pointer;
+}
