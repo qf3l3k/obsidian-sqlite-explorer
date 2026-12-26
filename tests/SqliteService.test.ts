@@ -1,0 +1,160 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import test, { type TestContext } from "node:test";
+import { FileSystemAdapter, type Vault } from "obsidian";
+import { SqliteService, type SqliteDatabaseSession } from "../src/sqlite/SqliteService";
+import { applyWal } from "../src/sqlite/walOverlay";
+
+interface Fixture {
+  file: string;
+  writer: DatabaseSync;
+  open: () => Promise<SqliteDatabaseSession>;
+}
+
+// The writer stays open during the test, since closing it would checkpoint the WAL.
+function createFixture(t: TestContext, sql: string): Fixture {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "sqlite-explorer-"));
+  const file = path.join(folder, "test.db");
+  const writer = new DatabaseSync(file);
+  writer.exec(sql);
+  t.after(() => {
+    writer.close();
+    fs.rmSync(folder, { recursive: true });
+  });
+
+  const adapter = new (FileSystemAdapter as unknown as new (basePath: string) => FileSystemAdapter)(folder);
+  const service = new SqliteService({ adapter } as unknown as Vault);
+  return { file, writer, open: () => service.openDatabasePath("test.db") };
+}
+
+const WAL_SETUP = `
+  PRAGMA journal_mode = WAL;
+  PRAGMA wal_autocheckpoint = 0;
+  CREATE TABLE t (id INTEGER, note TEXT);
+  INSERT INTO t VALUES (1, 'checkpointed');
+  PRAGMA wal_checkpoint(TRUNCATE);
+`;
+
+const ids = (session: SqliteDatabaseSession) =>
+  session.runReadOnlyQuery("SELECT id FROM t ORDER BY id").rows.map(([id]) => id);
+
+test("lists tables before views and hides internal tables", async (t) => {
+  const session = await createFixture(t, `
+    CREATE TABLE zebra (id INTEGER PRIMARY KEY AUTOINCREMENT);
+    CREATE TABLE sqliteish (id INTEGER);
+    CREATE VIEW alpha AS SELECT * FROM zebra;
+  `).open();
+
+  assert.deepEqual(session.listTablesAndViews(), [
+    { name: "sqliteish", type: "table" },
+    { name: "zebra", type: "table" },
+    { name: "alpha", type: "view" }
+  ]);
+});
+
+test("returns columns for empty tables", async (t) => {
+  const session = await createFixture(t, "CREATE TABLE t (a, b)").open();
+  assert.deepEqual(session.previewTable("t").columns, ["a", "b"]);
+  assert.deepEqual(session.runReadOnlyQuery("SELECT a FROM t").columns, ["a"]);
+});
+
+test("keeps large integers exact and small ones as numbers", async (t) => {
+  const session = await createFixture(t, `
+    CREATE TABLE t (n);
+    INSERT INTO t VALUES (9007199254740993), (-9223372036854775808), (42), (1.5), (NULL);
+  `).open();
+  const { rows } = session.runReadOnlyQuery("SELECT n FROM t");
+  assert.deepEqual(rows, [[9007199254740993n], [-9223372036854775808n], [42], [1.5], [null]]);
+});
+
+test("caps rows without reading the rest, whatever the query looks like", async (t) => {
+  const session = await createFixture(t, "CREATE TABLE t (a)").open();
+  // Endless on purpose: this only returns if reading stops at the cap.
+  const endless = "WITH RECURSIVE c(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM c) SELECT i FROM c, (SELECT 1 LIMIT 1) -- all";
+  const result = session.runReadOnlyQuery(endless, 5);
+  assert.equal(result.rows.length, 5);
+  assert.equal(result.truncated, true);
+});
+
+test("does not report truncation when the row count equals the cap", async (t) => {
+  const session = await createFixture(t, "CREATE TABLE t (a); INSERT INTO t VALUES (1), (2)").open();
+  assert.equal(session.runReadOnlyQuery("SELECT a FROM t", 2).truncated, false);
+});
+
+test("SQLite itself rejects writes", async (t) => {
+  const session = await createFixture(t, "CREATE TABLE t (a)").open();
+  const { database } = session as unknown as { database: { exec: (sql: string) => void } };
+  assert.throws(() => database.exec("INSERT INTO t VALUES (1)"), /readonly/i);
+});
+
+test("reads uncheckpointed WAL commits and leaves the files untouched", async (t) => {
+  const { file, writer, open } = createFixture(t, WAL_SETUP);
+  writer.exec("INSERT INTO t VALUES (2, 'wal only')");
+  const before = [fs.readFileSync(file), fs.readFileSync(`${file}-wal`)];
+
+  const session = await open();
+  assert.deepEqual(ids(session), [1, 2]);
+
+  writer.exec("INSERT INTO t VALUES (3, 'after open')");
+  const walBeforeRefresh = fs.readFileSync(`${file}-wal`);
+  await session.refresh();
+  assert.deepEqual(ids(session), [1, 2, 3]);
+
+  assert.deepEqual(fs.readFileSync(file), before[0]);
+  assert.deepEqual(fs.readFileSync(`${file}-wal`), walBeforeRefresh);
+});
+
+test("ignores uncommitted WAL frames", async (t) => {
+  const { writer, open } = createFixture(t, WAL_SETUP);
+  // A tiny cache forces SQLite to spill uncommitted pages into the WAL.
+  writer.exec(`
+    PRAGMA cache_size = 2;
+    BEGIN;
+    WITH RECURSIVE c(i) AS (SELECT 2 UNION ALL SELECT i + 1 FROM c WHERE i < 500)
+    INSERT INTO t SELECT i, hex(randomblob(500)) FROM c;
+  `);
+  assert.deepEqual(ids(await open()), [1]);
+  writer.exec("ROLLBACK");
+});
+
+test("matches SQLite after growing, shrinking and restarting the WAL", async (t) => {
+  const { file, writer, open } = createFixture(t, `PRAGMA auto_vacuum = FULL; ${WAL_SETUP}`);
+  writer.exec(`
+    WITH RECURSIVE c(i) AS (SELECT 2 UNION ALL SELECT i + 1 FROM c WHERE i < 500)
+    INSERT INTO t SELECT i, hex(randomblob(500)) FROM c;
+  `);
+  const grown = await open();
+  assert.equal(ids(grown).length, 500);
+
+  // RESTART keeps old frames in the file, which must be recognised as stale.
+  writer.exec("PRAGMA wal_checkpoint(RESTART); DELETE FROM t WHERE id > 3");
+  assert.ok(fs.statSync(`${file}-wal`).size > 0);
+  const shrunk = await open();
+  assert.deepEqual(ids(shrunk), [1, 2, 3]);
+  const { database } = shrunk as unknown as { database: { exec: (sql: string) => { values: unknown[][] }[] } };
+  assert.equal(database.exec("PRAGMA integrity_check")[0].values[0][0], "ok");
+});
+
+test("drops a corrupt WAL transaction but keeps earlier ones", (t) => {
+  const { file, writer } = createFixture(t, WAL_SETUP);
+  writer.exec("INSERT INTO t VALUES (2, 'good')");
+  const main = fs.readFileSync(file);
+  const goodWal = fs.readFileSync(`${file}-wal`);
+  writer.exec("INSERT INTO t VALUES (3, 'torn')");
+  const tornWal = fs.readFileSync(`${file}-wal`);
+  tornWal[tornWal.length - 1] ^= 0xff;
+
+  assert.deepEqual(applyWal(main, tornWal), applyWal(main, goodWal));
+  assert.equal(applyWal(main, new Uint8Array(0)), main);
+});
+
+test("a failed refresh keeps the session usable", async (t) => {
+  const { file, open } = createFixture(t, "CREATE TABLE t (id); INSERT INTO t VALUES (1)");
+  const session = await open();
+  fs.renameSync(file, `${file}.moved`);
+  await assert.rejects(session.refresh(), /ENOENT/);
+  assert.deepEqual(ids(session), [1]);
+});

@@ -1,10 +1,15 @@
 import path from "node:path";
-import { promises as fs } from "node:fs";
 import initSqlJs, { type Database, type SqlJsStatic, type SqlValue } from "sql.js";
 import wasmBinary from "sql.js/dist/sql-wasm.wasm";
 import { FileSystemAdapter, TFile, normalizePath, Vault } from "obsidian";
 import { DEFAULT_LIMIT, SUPPORTED_EXTENSION_SET } from "../constants";
+import { readDatabaseImage } from "./databaseFile";
 import { validateReadOnlySql } from "./sqlValidation";
+
+export interface DatabaseObject {
+  name: string;
+  type: "table" | "view";
+}
 
 export interface TablePreview {
   tableName: string;
@@ -36,6 +41,14 @@ export interface TableSchema {
   error?: string;
 }
 
+// Integers are read as BigInt to keep every digit. Those a number can hold
+// exactly are converted back, so only very large ones stay BigInt.
+function simplifyInteger(value: SqlValue): SqlValue {
+  if (typeof value !== "bigint") return value;
+  const asNumber = Number(value);
+  return Number.isSafeInteger(asNumber) ? asNumber : value;
+}
+
 export class SqliteDatabaseSession {
   private database: Database | null;
 
@@ -46,37 +59,33 @@ export class SqliteDatabaseSession {
     readonly displayName: string,
     initialBytes: Uint8Array
   ) {
-    this.database = new this.sqlJs.Database(initialBytes);
+    this.database = this.openReadOnly(initialBytes);
   }
 
-  listUserTables(): string[] {
-    const result = this.execSingleColumn(
-      `SELECT name
+  /** Lists user tables, followed by views, each sorted by name. */
+  listTablesAndViews(): DatabaseObject[] {
+    const { rows } = this.readRows(
+      `SELECT name, type
        FROM sqlite_master
-       WHERE type = 'table'
-         AND name NOT LIKE 'sqlite_%'
-       ORDER BY name`
+       WHERE type IN ('table', 'view')
+         AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\'
+       ORDER BY type, name`
     );
 
-    return result.flatMap((value) => (typeof value === "string" ? [value] : []));
+    return rows.map(([name, type]) => ({
+      name: `${name as string}`,
+      type: type === "view" ? "view" : "table"
+    }));
   }
 
   previewTable(tableName: string, limit = DEFAULT_LIMIT): TablePreview {
-    const database = this.getDatabase();
-
     const safeLimit = Number.isFinite(limit) && limit > 0 ? Math.floor(limit) : DEFAULT_LIMIT;
-    // Fetch one extra row to detect truncation without loading the full table.
-    const sql = `SELECT * FROM ${this.quoteIdentifier(tableName)} LIMIT ${safeLimit + 1}`;
-    const result = database.exec(sql)[0];
-    const allRows = result?.values ?? [];
-    const truncated = allRows.length > safeLimit;
+    const selectSql = `SELECT * FROM ${this.quoteIdentifier(tableName)}`;
 
     return {
       tableName,
-      columns: result?.columns ?? [],
-      rows: truncated ? allRows.slice(0, safeLimit) : allRows,
-      sql: `SELECT * FROM ${this.quoteIdentifier(tableName)} LIMIT ${safeLimit}`,
-      truncated,
+      ...this.readRows(selectSql, safeLimit),
+      sql: `${selectSql} LIMIT ${safeLimit}`
     };
   }
 
@@ -112,34 +121,17 @@ export class SqliteDatabaseSession {
   }
 
   runReadOnlyQuery(sql: string, maxRows = Number.POSITIVE_INFINITY): QueryResult {
-    const database = this.getDatabase();
-
     const { normalizedSql } = validateReadOnlySql(sql);
     const safeMaxRows = Number.isFinite(maxRows) && maxRows > 0 ? Math.floor(maxRows) : Number.POSITIVE_INFINITY;
 
-    // Inject LIMIT safeMaxRows+1 when the query has no existing LIMIT and a
-    // finite cap is configured. Fetching one extra row tells us whether more
-    // rows exist without loading the entire result set into memory.
-    const hasExistingLimit = /\blimit\b/i.test(normalizedSql);
-    const shouldInjectLimit = !hasExistingLimit && Number.isFinite(safeMaxRows);
-    const execSql = shouldInjectLimit ? `${normalizedSql} LIMIT ${safeMaxRows + 1}` : normalizedSql;
-
-    const result = database.exec(execSql)[0];
-    const allRows = result?.values ?? [];
-    const truncated = allRows.length > safeMaxRows;
-
-    return {
-      columns: result?.columns ?? [],
-      rows: truncated ? allRows.slice(0, safeMaxRows) : allRows,
-      sql: normalizedSql,
-      truncated,
-    };
+    return { ...this.readRows(normalizedSql, safeMaxRows), sql: normalizedSql };
   }
 
   async refresh(): Promise<void> {
+    // Read first, so that a failed read leaves the current session usable.
+    const bytes = await readDatabaseImage(this.absolutePath);
     this.close();
-    const bytes = await fs.readFile(this.absolutePath);
-    this.database = new this.sqlJs.Database(bytes);
+    this.database = this.openReadOnly(bytes);
   }
 
   close(): void {
@@ -147,11 +139,33 @@ export class SqliteDatabaseSession {
     this.database = null;
   }
 
-  private execSingleColumn(sql: string): SqlValue[] {
-    const database = this.getDatabase();
+  private openReadOnly(bytes: Uint8Array): Database {
+    const database = new this.sqlJs.Database(bytes);
+    database.exec("PRAGMA query_only = ON");
+    return database;
+  }
 
-    const result = database.exec(sql)[0];
-    return result?.values.map(([value]) => value) ?? [];
+  // Steps through the statement instead of adding a LIMIT to the SQL, so the
+  // cap holds for any query and columns are known even without rows.
+  private readRows(
+    sql: string,
+    maxRows = Number.POSITIVE_INFINITY
+  ): Pick<QueryResult, "columns" | "rows" | "truncated"> {
+    const statement = this.getDatabase().prepare(sql);
+
+    try {
+      const columns = statement.getColumnNames();
+      const rows: SqlValue[][] = [];
+      while (statement.step()) {
+        if (rows.length >= maxRows) {
+          return { columns, rows, truncated: true };
+        }
+        rows.push(statement.get(null, { useBigInt: true }).map(simplifyInteger));
+      }
+      return { columns, rows, truncated: false };
+    } finally {
+      statement.free();
+    }
   }
 
   private quoteIdentifier(identifier: string): string {
@@ -199,7 +213,7 @@ export class SqliteService {
 
     const normalizedPath = normalizePath(vaultPath);
     const absolutePath = this.resolveVaultPath(normalizedPath);
-    const bytes = await fs.readFile(absolutePath);
+    const bytes = await readDatabaseImage(absolutePath);
     const sqlJs = await this.getSqlJs();
 
     return new SqliteDatabaseSession(

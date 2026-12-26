@@ -35,7 +35,8 @@ A desktop-only Obsidian plugin for browsing SQLite databases stored in your vaul
 npm install
 npm run dev      # watch mode — rebuilds on file changes
 npm run lint     # ESLint check
-npm test         # run unit tests
+npm run typecheck
+npm test         # run unit tests (needs Node 24)
 ```
 
 ## Database Browser View
@@ -142,8 +143,8 @@ Each rendered block has two action buttons in its header:
 The plugin enforces read-only SQL. A query is accepted only if it:
 
 - starts with `SELECT` or `WITH … SELECT`
-- is a single statement (no semicolons)
-- contains none of the following keywords outside of quoted identifiers or string literals: `INSERT`, `UPDATE`, `DELETE`, `REPLACE`, `CREATE`, `ALTER`, `DROP`, `ATTACH`, `DETACH`, `PRAGMA`, `VACUUM`, `REINDEX`, `ANALYZE`, `BEGIN`, `COMMIT`, `ROLLBACK`, `SAVEPOINT`, `RELEASE`
+- is a single statement (a trailing semicolon is fine)
+- contains none of the following keywords outside of quoted identifiers or string literals: `INSERT`, `UPDATE`, `DELETE`, `REPLACE INTO`, `CREATE`, `ALTER`, `DROP`, `COMMIT`
 
 Keywords that appear inside quoted identifiers (e.g. `"delete_log"`) or string literals (e.g. `WHERE action = 'drop'`) are permitted.
 

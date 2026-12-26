@@ -1,15 +1,16 @@
 {
   "name": "sqlite-explorer",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "Browse SQLite databases from your vault, query tables, and embed live results in notes.",
   "main": "main.js",
   "type": "module",
   "scripts": {
     "build": "node esbuild.config.mjs",
     "dev": "node esbuild.config.mjs --watch",
+    "typecheck": "tsc --noEmit -p tsconfig.eslint.json",
     "lint": "eslint src/ tests/",
     "lint:fix": "eslint src/ tests/ --fix",
-    "test": "node --test --experimental-strip-types tests/*.test.ts"
+    "test": "node scripts/run-tests.mjs"
   },
   "keywords": [
     "obsidian",
