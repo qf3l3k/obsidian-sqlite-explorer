@@ -10,6 +10,8 @@ The plugin is organized around a few clear module boundaries:
   Obsidian view components and rendering helpers only. UI modules should not implement SQL policy.
 - `src/blocks/`
   `sqlite-query` fenced code block parsing, rendering, and embedding.
+- `src/charts/`
+  Chart data preparation (`chartData.ts`, no DOM access) and drawing for `bar` and `line` blocks. No chart library is used.
 - `src/state/`
   Persisted UI state such as the last selected table for a database file.
 - `src/main.ts`

@@ -78,7 +78,7 @@ sql: |
 |-------|----------|---------|-------------|
 | `source` | Yes | — | Path to the database file (see [Path resolution](#path-resolution)) |
 | `sql` | Yes | — | The SQL query to execute (must be a `SELECT` or `WITH … SELECT`) |
-| `view` | No | `table` | Display mode: `table`, `list`, or `value` |
+| `view` | No | `table` | Display mode: `table`, `list`, `value`, `bar`, or `line` |
 | `refresh` | No | `manual` | `manual` re-runs the query only when the note is rendered or you click **Refresh**. `auto` also re-runs it when the database file changes (see [Automatic refresh](#automatic-refresh)) |
 | `links` | No | — | Result columns whose values link to notes, separated by commas (see [Linking to notes](#linking-to-notes)) |
 
@@ -181,6 +181,26 @@ sql: |
   SELECT COUNT(*) FROM orders WHERE status = 'pending'
 ```
 ````
+
+**`bar`** and **`line`** — draw a chart. The first column has the labels, and every other column is a series of numbers (up to 8).
+
+````markdown
+```sqlite-query
+source: /data/shop.sqlite
+view: line
+sql: |
+  SELECT date(created_at) AS day,
+         COUNT(*) AS orders,
+         SUM(status = 'returned') AS returned
+  FROM orders
+  GROUP BY day
+```
+````
+
+- Use `bar` to compare named things. Bars keep the order of the query, so add `ORDER BY` to rank them. Labels can be [linked to notes](#linking-to-notes).
+- Use `line` for change over time. Dates such as `2026-04-21` or `2026-04-21 08:15:00` and numbers are placed to scale, other labels are evenly spaced. `NULL` leaves a gap in the line.
+- To split one column into several series, use one expression per series, such as `SUM(severity = 'major') AS major`.
+- **Show data** below the chart opens the values as a table. **Embed** saves that table, not the chart.
 
 ### Refresh and Embed buttons
 

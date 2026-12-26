@@ -81,6 +81,7 @@ export class SqliteQueryBlockRenderer extends MarkdownRenderChild implements Hov
     if (this.cancelled || renderId !== this.latestRenderId) return;
 
     // Replace the old content only now, so refreshing does not flicker.
+    const wasDataShown = this.containerEl.querySelector("details")?.open ?? false;
     this.containerEl.empty();
     const header = this.renderHeader(block);
     if (!result || !links) {
@@ -96,7 +97,14 @@ export class SqliteQueryBlockRenderer extends MarkdownRenderChild implements Hov
         cls: "sqlite-muted sqlite-block-note"
       });
     }
-    renderQueryResult(body, result, block.view, links);
+    try {
+      renderQueryResult(body, result, block.view, links);
+    } catch (error) {
+      // The result does not have the shape a chart needs.
+      this.renderError(error);
+    }
+    const details = this.containerEl.querySelector("details");
+    if (details) details.open = wasDataShown;
   }
 
   // The registry shares one open session across all blocks that reference the

@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- `view: bar` and `view: line` show `sqlite-query` results as charts.
+
 ## [0.7.0] - 2026-12-26
 
 ### Added

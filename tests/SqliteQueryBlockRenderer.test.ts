@@ -16,6 +16,10 @@ class FakeElement {
 
   addClass(): void {}
 
+  querySelector(): null {
+    return null;
+  }
+
   empty(): void {
     this.children = [];
   }
