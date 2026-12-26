@@ -72,3 +72,9 @@ test("accepts automatic refresh and rejects unknown modes", () => {
   assert.equal(parseSqliteQueryBlock(block("auto")).refresh, "auto");
   assert.throws(() => parseSqliteQueryBlock(block("hourly")), /refresh must be one of/i);
 });
+
+test("splits link columns and defaults to none", () => {
+  const block = (extra: string) => parseSqliteQueryBlock(`source: a.db\n${extra}\nsql: SELECT 1`);
+  assert.deepEqual(block("links: hostname, Main owner,").links, ["hostname", "Main owner"]);
+  assert.deepEqual(block("").links, []);
+});

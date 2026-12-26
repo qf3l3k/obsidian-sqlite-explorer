@@ -2,25 +2,31 @@ import type { QueryResult } from "../sqlite/SqliteService";
 import type { SqliteQueryViewMode } from "../blocks/sqliteQueryBlockParser";
 import type { SqlValue } from "sql.js";
 
+/** Lets a caller render some values as links. Returns false to use the normal rendering. */
+export interface CellLinks {
+  renderLink(container: HTMLElement, value: SqlValue, columnIndex: number): boolean;
+}
+
 export function renderQueryResult(
   container: HTMLElement,
   result: QueryResult,
-  view: SqliteQueryViewMode
+  view: SqliteQueryViewMode,
+  links: CellLinks
 ): void {
   switch (view) {
     case "list":
-      renderList(container, result);
+      renderList(container, result, links);
       return;
     case "value":
-      renderValue(container, result);
+      renderValue(container, result, links);
       return;
     case "table":
     default:
-      renderTable(container, result);
+      renderTable(container, result, links);
   }
 }
 
-function renderTable(container: HTMLElement, result: QueryResult): void {
+function renderTable(container: HTMLElement, result: QueryResult, links: CellLinks): void {
   const gridWrap = container.createDiv({ cls: "sqlite-block-grid-wrap" });
   const table = gridWrap.createEl("table", { cls: "sqlite-table" });
   const thead = table.createEl("thead");
@@ -43,13 +49,14 @@ function renderTable(container: HTMLElement, result: QueryResult): void {
 
   for (const values of result.rows) {
     const row = tbody.createEl("tr");
-    for (const value of values) {
-      renderCell(row.createEl("td"), value);
+    for (const [index, value] of values.entries()) {
+      const cell = row.createEl("td");
+      if (!links.renderLink(cell, value, index)) renderCell(cell, value);
     }
   }
 }
 
-function renderList(container: HTMLElement, result: QueryResult): void {
+function renderList(container: HTMLElement, result: QueryResult, links: CellLinks): void {
   if (result.rows.length === 0) {
     container.createEl("p", {
       text: "Query returned no rows.",
@@ -67,15 +74,13 @@ function renderList(container: HTMLElement, result: QueryResult): void {
         text: `${result.columns[index]}:`,
         cls: "sqlite-block-list-key"
       });
-      pair.createEl("span", {
-        text: formatCell(row[index]),
-        cls: "sqlite-block-list-value"
-      });
+      const cell = pair.createEl("span", { cls: "sqlite-block-list-value" });
+      if (!links.renderLink(cell, row[index], index)) cell.setText(formatCell(row[index]));
     }
   }
 }
 
-function renderValue(container: HTMLElement, result: QueryResult): void {
+function renderValue(container: HTMLElement, result: QueryResult, links: CellLinks): void {
   if (result.rows.length === 0 || result.columns.length === 0) {
     container.createEl("p", {
       text: "Query returned no value.",
@@ -84,10 +89,9 @@ function renderValue(container: HTMLElement, result: QueryResult): void {
     return;
   }
 
-  container.createEl("div", {
-    text: formatCell(result.rows[0][0]),
-    cls: "sqlite-block-value"
-  });
+  const [value] = result.rows[0];
+  const cell = container.createEl("div", { cls: "sqlite-block-value" });
+  if (!links.renderLink(cell, value, 0)) cell.setText(formatCell(value));
 }
 
 /**

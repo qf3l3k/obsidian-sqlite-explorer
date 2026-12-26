@@ -80,6 +80,7 @@ sql: |
 | `sql` | Yes | — | The SQL query to execute (must be a `SELECT` or `WITH … SELECT`) |
 | `view` | No | `table` | Display mode: `table`, `list`, or `value` |
 | `refresh` | No | `manual` | `manual` re-runs the query only when the note is rendered or you click **Refresh**. `auto` also re-runs it when the database file changes (see [Automatic refresh](#automatic-refresh)) |
+| `links` | No | — | Result columns whose values link to notes, separated by commas (see [Linking to notes](#linking-to-notes)) |
 
 ### Path resolution
 
@@ -118,6 +119,25 @@ The block updates when the property changes. Values are passed to SQLite separat
 - A link such as `[[web-01]]` is passed as `web-01`.
 - Lists are passed as JSON: `WHERE tag IN (SELECT value FROM json_each(:tags))`.
 - A property the note does not have is reported as an error.
+
+### Linking to notes
+
+List columns in `links` to turn their values into links to the notes with those names:
+
+````markdown
+```sqlite-query
+source: /data/infrastructure.sqlite
+links: hostname, owner
+sql: |
+  SELECT hostname, owner, status
+  FROM servers
+```
+````
+
+- `web-01` links to `web-01.md`, wherever it is in the vault. Paths such as `Servers/web-01` and values stored as `[[web-01]]` work too.
+- Values without a matching note stay plain text. Refresh the block after creating a note to link it.
+- Use the column name shown in the result, so `links: host` for `SELECT hostname AS host`.
+- **Embed** writes real links into the snapshot, so they appear in backlinks and the graph. Links in a live block do not.
 
 ### Automatic refresh
 

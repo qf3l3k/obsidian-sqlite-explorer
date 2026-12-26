@@ -8,6 +8,7 @@ All notable changes to this project will be documented in this file.
 
 - `sqlite-query` blocks can use note properties as `:name` parameters, and update when those properties change.
 - `refresh: auto` re-runs a `sqlite-query` block when its database file changes.
+- `links` turns values in the listed `sqlite-query` columns into links to notes, also in embedded snapshots.
 
 ### Changed
 

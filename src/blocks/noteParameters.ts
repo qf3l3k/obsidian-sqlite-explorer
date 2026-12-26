@@ -1,4 +1,5 @@
 import type { SqlParameters, SqlParameterValue } from "../sqlite/SqliteService";
+import { unwrapLink } from "./wikiLink";
 
 /**
  * Collects the values a note offers to its queries as `:name` parameters:
@@ -39,9 +40,4 @@ function toParameterValue(value: unknown): SqlParameterValue {
 
 function unwrapListItem(item: unknown): unknown {
   return typeof item === "string" ? unwrapLink(item) : item;
-}
-
-// "[[Servers/web-01|Web]]" -> "Servers/web-01"
-function unwrapLink(value: string): string {
-  return /^\[\[([^[\]|#]+)(?:#[^[\]|]*)?(?:\|[^[\]]*)?\]\]$/.exec(value.trim())?.[1].trim() ?? value;
 }

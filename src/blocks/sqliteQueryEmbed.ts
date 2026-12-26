@@ -2,7 +2,7 @@ import { TFile, normalizePath } from "obsidian";
 import type { App, MarkdownSectionInformation } from "obsidian";
 import type { QueryResult, SqlParameters } from "../sqlite/SqliteService";
 import type { SqliteQueryBlock } from "./sqliteQueryBlockParser";
-import { formatCellAsText } from "../ui/exportHelpers";
+import type { NoteLinks } from "./noteLinks";
 
 export async function embedSqliteQuerySnapshot(
   app: App,
@@ -11,7 +11,8 @@ export async function embedSqliteQuerySnapshot(
   block: SqliteQueryBlock,
   resolvedSource: string,
   result: QueryResult,
-  parameters: SqlParameters
+  parameters: SqlParameters,
+  links: NoteLinks
 ): Promise<void> {
   const file = app.vault.getAbstractFileByPath(normalizePath(sourcePath));
   if (!(file instanceof TFile)) {
@@ -19,7 +20,7 @@ export async function embedSqliteQuerySnapshot(
   }
 
   const current = await app.vault.read(file);
-  const replacement = buildEmbeddedMarkdown(block, resolvedSource, result, parameters);
+  const replacement = buildEmbeddedMarkdown(block, resolvedSource, result, parameters, links);
   const updated = replaceSection(current, section, replacement);
   await app.vault.modify(file, updated);
 }
@@ -28,7 +29,8 @@ function buildEmbeddedMarkdown(
   block: SqliteQueryBlock,
   resolvedSource: string,
   result: QueryResult,
-  parameters: SqlParameters
+  parameters: SqlParameters,
+  links: NoteLinks
 ): string {
   const timestamp = new Date().toISOString();
   const parts = [
@@ -42,25 +44,25 @@ function buildEmbeddedMarkdown(
     ...block.sql.split("\n").map((line) => `> ${line}`),
     "> ```",
     "",
-    renderMarkdownResult(block.view, result)
+    renderMarkdownResult(block.view, result, links)
   ];
 
   return parts.join("\n").trim();
 }
 
-function renderMarkdownResult(view: SqliteQueryBlock["view"], result: QueryResult): string {
+function renderMarkdownResult(view: SqliteQueryBlock["view"], result: QueryResult, links: NoteLinks): string {
   switch (view) {
     case "list":
-      return renderList(result);
+      return renderList(result, links);
     case "value":
-      return renderValue(result);
+      return renderValue(result, links);
     case "table":
     default:
-      return renderTable(result);
+      return renderTable(result, links);
   }
 }
 
-function renderTable(result: QueryResult): string {
+function renderTable(result: QueryResult, links: NoteLinks): string {
   if (result.columns.length === 0) {
     return "_No columns returned._";
   }
@@ -76,13 +78,13 @@ function renderTable(result: QueryResult): string {
   }
 
   for (const row of result.rows) {
-    lines.push(`| ${row.map((value) => escapeMarkdownTableCell(formatCellAsText(value))).join(" | ")} |`);
+    lines.push(`| ${row.map((value, index) => escapeMarkdownTableCell(links.toMarkdown(value, index))).join(" | ")} |`);
   }
 
   return lines.join("\n");
 }
 
-function renderList(result: QueryResult): string {
+function renderList(result: QueryResult, links: NoteLinks): string {
   if (result.rows.length === 0) {
     return "_No rows returned._";
   }
@@ -91,19 +93,19 @@ function renderList(result: QueryResult): string {
     .map((row) => {
       const lines = ["-"];
       for (let index = 0; index < result.columns.length; index++) {
-        lines.push(`  - **${result.columns[index]}**: ${formatCellAsText(row[index])}`);
+        lines.push(`  - **${result.columns[index]}**: ${links.toMarkdown(row[index], index)}`);
       }
       return lines.join("\n");
     })
     .join("\n");
 }
 
-function renderValue(result: QueryResult): string {
+function renderValue(result: QueryResult, links: NoteLinks): string {
   if (result.rows.length === 0 || result.columns.length === 0) {
     return "_No value returned._";
   }
 
-  return `**${formatCellAsText(result.rows[0][0])}**`;
+  return `**${links.toMarkdown(result.rows[0][0], 0)}**`;
 }
 
 function replaceSection(content: string, section: MarkdownSectionInformation, replacement: string): string {
