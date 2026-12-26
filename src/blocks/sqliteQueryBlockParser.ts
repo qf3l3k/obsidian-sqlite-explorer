@@ -5,6 +5,8 @@ export interface SqliteQueryBlock {
   source: string;
   view: SqliteQueryViewMode;
   refresh: SqliteQueryRefreshMode;
+  /** Result columns whose values link to notes. */
+  links: string[];
   sql: string;
 }
 
@@ -69,10 +71,13 @@ export function parseSqliteQueryBlock(source: string): SqliteQueryBlock {
     throw new Error("sqlite-query refresh must be one of: manual, auto.");
   }
 
+  const links = (fields.get("links") ?? "").split(",").map((name) => name.trim()).filter(Boolean);
+
   return {
     source: sourcePath,
     view,
     refresh,
+    links,
     sql
   };
 }

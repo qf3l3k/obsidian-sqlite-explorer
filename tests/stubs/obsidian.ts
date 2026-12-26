@@ -22,6 +22,10 @@ export class TFile {
 
 export class Notice {}
 
+export const Keymap = {
+  isModEvent: (event: { ctrlKey?: boolean }): boolean => event.ctrlKey ?? false
+};
+
 export class MarkdownRenderChild {
   containerEl: unknown;
 

@@ -3,12 +3,15 @@ import {
   Notice,
   debounce,
   normalizePath,
+  type HoverParent,
+  type HoverPopover,
   type MarkdownPostProcessorContext
 } from "obsidian";
 import type SqlitePlugin from "../main";
 import type { QueryResult, SqlParameters } from "../sqlite/SqliteService";
 import { validateReadOnlySql } from "../sqlite/sqlValidation";
 import { renderQueryResult } from "../ui/QueryResultRenderer";
+import { NoteLinks } from "./noteLinks";
 import { buildNoteParameters } from "./noteParameters";
 import { parseSqliteQueryBlock, type SqliteQueryBlock } from "./sqliteQueryBlockParser";
 import { embedSqliteQuerySnapshot } from "./sqliteQueryEmbed";
@@ -16,7 +19,8 @@ import { embedSqliteQuerySnapshot } from "./sqliteQueryEmbed";
 // Limits how often a busy database can trigger a new render.
 const AUTO_REFRESH_INTERVAL_MS = 1000;
 
-export class SqliteQueryBlockRenderer extends MarkdownRenderChild {
+export class SqliteQueryBlockRenderer extends MarkdownRenderChild implements HoverParent {
+  hoverPopover: HoverPopover | null = null;
   private cancelled = false;
   private latestRenderId = 0;
   private block: SqliteQueryBlock | null = null;
@@ -62,11 +66,13 @@ export class SqliteQueryBlockRenderer extends MarkdownRenderChild {
 
     const renderId = ++this.latestRenderId;
     let result: QueryResult | null = null;
+    let links: NoteLinks | null = null;
     let failure: unknown = null;
 
     try {
       this.usedParameters = this.collectUsedParameters(block);
       result = await this.runQuery(block, this.usedParameters);
+      links = new NoteLinks(this.plugin.app, block.links, result.columns, this.ctx.sourcePath, this);
     } catch (error) {
       failure = error;
     }
@@ -77,12 +83,12 @@ export class SqliteQueryBlockRenderer extends MarkdownRenderChild {
     // Replace the old content only now, so refreshing does not flicker.
     this.containerEl.empty();
     const header = this.renderHeader(block);
-    if (!result) {
+    if (!result || !links) {
       this.renderError(failure);
       return;
     }
 
-    this.renderEmbedButton(header, block, result, this.usedParameters);
+    this.renderEmbedButton(header, block, result, this.usedParameters, links);
     const body = this.containerEl.createDiv({ cls: "sqlite-block-body" });
     if (result.truncated) {
       body.createEl("p", {
@@ -90,7 +96,7 @@ export class SqliteQueryBlockRenderer extends MarkdownRenderChild {
         cls: "sqlite-muted sqlite-block-note"
       });
     }
-    renderQueryResult(body, result, block.view);
+    renderQueryResult(body, result, block.view, links);
   }
 
   // The registry shares one open session across all blocks that reference the
@@ -169,7 +175,8 @@ export class SqliteQueryBlockRenderer extends MarkdownRenderChild {
     header: HTMLElement,
     block: SqliteQueryBlock,
     result: QueryResult,
-    parameters: SqlParameters
+    parameters: SqlParameters,
+    links: NoteLinks
   ): void {
     const embedButton = header.createEl("button", { text: "Embed", cls: "sqlite-block-embed" });
     embedButton.onclick = async () => {
@@ -186,7 +193,8 @@ export class SqliteQueryBlockRenderer extends MarkdownRenderChild {
           block,
           this.databasePath,
           result,
-          parameters
+          parameters,
+          links
         );
         new Notice("Embedded static query snapshot into the note.");
       } catch (error) {
