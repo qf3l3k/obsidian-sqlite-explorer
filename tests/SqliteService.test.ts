@@ -158,3 +158,24 @@ test("a failed refresh keeps the session usable", async (t) => {
   await assert.rejects(session.refresh(), /ENOENT/);
   assert.deepEqual(ids(session), [1]);
 });
+
+test("binds parameters as values, never as SQL", async (t) => {
+  const session = await createFixture(t, `
+    CREATE TABLE t (id INTEGER, name TEXT);
+    INSERT INTO t VALUES (1, 'a'), (2, 'it''s'), (3, 'c');
+  `).open();
+  const run = (sql: string, values: Record<string, string | number | null>) =>
+    session.runReadOnlyQuery(sql, 10, new Map(Object.entries(values))).rows.flat();
+
+  assert.deepEqual(run("SELECT id FROM t WHERE name = :Name", { name: "it's" }), [2]);
+  assert.deepEqual(run("SELECT id FROM t WHERE name = :name", { name: "a' OR 1=1 --" }), []);
+  assert.deepEqual(run("SELECT id FROM t WHERE id = :id OR id = :id + 1", { id: 1 }), [1, 2]);
+  assert.deepEqual(run("SELECT id FROM t WHERE name IN (SELECT value FROM json_each(:names))", { names: '["a","c"]' }), [1, 3]);
+  assert.deepEqual(run("SELECT :x IS NULL", { x: null }), [1]);
+});
+
+test("reports parameters without a value", async (t) => {
+  const session = await createFixture(t, "CREATE TABLE t (a)").open();
+  assert.throws(() => session.runReadOnlyQuery("SELECT :host", 10, new Map()), /Add a "host" property/);
+  assert.throws(() => session.runReadOnlyQuery("SELECT :host", 10), /only work in sqlite-query blocks/);
+});

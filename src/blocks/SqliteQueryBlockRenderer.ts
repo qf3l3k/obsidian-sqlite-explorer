@@ -1,11 +1,27 @@
-import { MarkdownRenderChild, Notice, type MarkdownPostProcessorContext, normalizePath } from "obsidian";
+import {
+  MarkdownRenderChild,
+  Notice,
+  debounce,
+  normalizePath,
+  type MarkdownPostProcessorContext
+} from "obsidian";
 import type SqlitePlugin from "../main";
-import { parseSqliteQueryBlock } from "./sqliteQueryBlockParser";
+import type { QueryResult, SqlParameters } from "../sqlite/SqliteService";
+import { validateReadOnlySql } from "../sqlite/sqlValidation";
 import { renderQueryResult } from "../ui/QueryResultRenderer";
+import { buildNoteParameters } from "./noteParameters";
+import { parseSqliteQueryBlock, type SqliteQueryBlock } from "./sqliteQueryBlockParser";
 import { embedSqliteQuerySnapshot } from "./sqliteQueryEmbed";
+
+// Limits how often a busy database can trigger a new render.
+const AUTO_REFRESH_INTERVAL_MS = 1000;
 
 export class SqliteQueryBlockRenderer extends MarkdownRenderChild {
   private cancelled = false;
+  private latestRenderId = 0;
+  private block: SqliteQueryBlock | null = null;
+  private databasePath = "";
+  private usedParameters: SqlParameters = new Map();
 
   constructor(
     containerEl: HTMLElement,
@@ -17,6 +33,20 @@ export class SqliteQueryBlockRenderer extends MarkdownRenderChild {
   }
 
   override onload(): void {
+    this.containerEl.addClass("sqlite-block");
+
+    try {
+      this.block = parseSqliteQueryBlock(this.rawSource);
+    } catch (error) {
+      this.renderError(error);
+      return;
+    }
+
+    this.databasePath = this.resolveSource(this.block.source);
+    if (this.block.refresh === "auto") {
+      this.registerAutoRefresh();
+    }
+    this.registerPropertyRefresh();
     void this.render();
   }
 
@@ -26,101 +56,180 @@ export class SqliteQueryBlockRenderer extends MarkdownRenderChild {
   }
 
   async render(): Promise<void> {
+    const { block } = this;
     // Guard against the refresh button being clicked after the component unloads.
-    if (this.cancelled) return;
+    if (this.cancelled || !block) return;
 
-    this.containerEl.empty();
-    this.containerEl.addClass("sqlite-block");
+    const renderId = ++this.latestRenderId;
+    let result: QueryResult | null = null;
+    let failure: unknown = null;
 
     try {
-      const block = parseSqliteQueryBlock(this.rawSource);
-      const resolvedSource = this.resolveSource(block.source);
-      const header = this.containerEl.createDiv({ cls: "sqlite-block-header" });
-      header.createEl("span", {
-        text: resolvedSource,
-        cls: "sqlite-block-source"
-      });
-      header.createEl("span", {
-        text: block.view,
-        cls: "sqlite-meta-pill"
-      });
-
-      const refreshButton = header.createEl("button", {
-        text: "Refresh",
-        cls: "sqlite-block-refresh"
-      });
-      refreshButton.onclick = async () => {
-        await this.render();
-      };
-
-      // Acquiring the session reads the database file from disk — this is the
-      // only await in render(), so it is the only point where onunload() can
-      // fire and set cancelled while we are suspended. The registry shares one
-      // open session across all blocks that reference the same database file.
-      const session = await this.plugin.sessionRegistry.acquire(resolvedSource);
-
-      if (this.cancelled) {
-        this.plugin.sessionRegistry.release(resolvedSource);
-        return;
-      }
-
-      try {
-        const result = session.runReadOnlyQuery(block.sql, this.plugin.settings.maxQueryResultRows);
-        const embedButton = header.createEl("button", {
-          text: "Embed",
-          cls: "sqlite-block-embed"
-        });
-        embedButton.onclick = async () => {
-          try {
-            const section = this.ctx.getSectionInfo(this.containerEl);
-            if (!section) {
-              throw new Error("Could not locate the sqlite-query block in the note.");
-            }
-
-            await embedSqliteQuerySnapshot(
-              this.plugin.app,
-              this.ctx.sourcePath,
-              section,
-              block,
-              resolvedSource,
-              result
-            );
-            new Notice("Embedded static query snapshot into the note.");
-          } catch (error) {
-            new Notice(error instanceof Error ? error.message : "Unknown embed error.");
-          }
-        };
-
-        const body = this.containerEl.createDiv({ cls: "sqlite-block-body" });
-        if (result.truncated) {
-          body.createEl("p", {
-            text: `Showing first ${result.rows.length} rows. Increase the max query result rows setting to render more.`,
-            cls: "sqlite-muted sqlite-block-note"
-          });
-        }
-        renderQueryResult(body, result, block.view);
-      } finally {
-        this.plugin.sessionRegistry.release(resolvedSource);
-      }
+      this.usedParameters = this.collectUsedParameters(block);
+      result = await this.runQuery(block, this.usedParameters);
     } catch (error) {
-      if (this.cancelled) return;
-      const message = error instanceof Error ? error.message : "Unknown sqlite-query error.";
-      this.containerEl.createEl("div", {
-        text: message,
-        cls: "sqlite-query-error"
+      failure = error;
+    }
+
+    // The block was unloaded, or a newer render started, while reading the file.
+    if (this.cancelled || renderId !== this.latestRenderId) return;
+
+    // Replace the old content only now, so refreshing does not flicker.
+    this.containerEl.empty();
+    const header = this.renderHeader(block);
+    if (!result) {
+      this.renderError(failure);
+      return;
+    }
+
+    this.renderEmbedButton(header, block, result, this.usedParameters);
+    const body = this.containerEl.createDiv({ cls: "sqlite-block-body" });
+    if (result.truncated) {
+      body.createEl("p", {
+        text: `Showing first ${result.rows.length} rows. Increase the max query result rows setting to render more.`,
+        cls: "sqlite-muted sqlite-block-note"
       });
     }
+    renderQueryResult(body, result, block.view);
+  }
+
+  // The registry shares one open session across all blocks that reference the
+  // same database file. Results are plain data, so it can be released right away.
+  private async runQuery(block: SqliteQueryBlock, parameters: SqlParameters): Promise<QueryResult> {
+    const { sessionRegistry, settings } = this.plugin;
+    const session = await sessionRegistry.acquire(this.databasePath);
+    try {
+      return session.runReadOnlyQuery(block.sql, settings.maxQueryResultRows, parameters);
+    } finally {
+      sessionRegistry.release(this.databasePath);
+    }
+  }
+
+  private registerAutoRefresh(): void {
+    const refresh = debounce(() => void this.render(), AUTO_REFRESH_INTERVAL_MS);
+    // In WAL mode, commits change only the -wal file until the next checkpoint.
+    const watchedPaths = [this.databasePath, `${this.databasePath}-wal`];
+    const onFileEvent = (file: { path: string }): void => {
+      if (watchedPaths.includes(file.path)) refresh();
+    };
+
+    const { vault } = this.plugin.app;
+    this.registerEvent(vault.on("modify", onFileEvent));
+    this.registerEvent(vault.on("create", onFileEvent));
+  }
+
+  private registerPropertyRefresh(): void {
+    this.registerEvent(
+      this.plugin.app.metadataCache.on("changed", (file) => {
+        if (file.path !== this.ctx.sourcePath || !this.block) return;
+
+        try {
+          // Fires on every edit of the note, but most do not affect the query.
+          const current = this.collectUsedParameters(this.block);
+          if (serializeParameters(current) !== serializeParameters(this.usedParameters)) {
+            void this.render();
+          }
+        } catch {
+          // The SQL is invalid, which render() has already reported.
+        }
+      })
+    );
+  }
+
+  private collectUsedParameters(block: SqliteQueryBlock): SqlParameters {
+    const { app } = this.plugin;
+    const note = app.vault.getFileByPath(this.ctx.sourcePath);
+    const properties = note ? app.metadataCache.getFileCache(note)?.frontmatter : undefined;
+    const available = buildNoteParameters(this.ctx.sourcePath, properties);
+
+    const used: SqlParameters = new Map();
+    for (const name of validateReadOnlySql(block.sql).parameterNames) {
+      const value = available.get(name.toLowerCase());
+      if (value !== undefined) used.set(name.toLowerCase(), value);
+    }
+    return used;
+  }
+
+  private renderHeader(block: SqliteQueryBlock): HTMLElement {
+    const header = this.containerEl.createDiv({ cls: "sqlite-block-header" });
+    header.createEl("span", { text: this.databasePath, cls: "sqlite-block-source" });
+    header.createEl("span", { text: block.view, cls: "sqlite-meta-pill" });
+    if (block.refresh === "auto") {
+      header.createEl("span", { text: "Auto", cls: "sqlite-meta-pill" });
+    }
+
+    const refreshButton = header.createEl("button", { text: "Refresh", cls: "sqlite-block-refresh" });
+    refreshButton.onclick = async () => {
+      await this.render();
+    };
+    return header;
+  }
+
+  private renderEmbedButton(
+    header: HTMLElement,
+    block: SqliteQueryBlock,
+    result: QueryResult,
+    parameters: SqlParameters
+  ): void {
+    const embedButton = header.createEl("button", { text: "Embed", cls: "sqlite-block-embed" });
+    embedButton.onclick = async () => {
+      try {
+        const section = this.ctx.getSectionInfo(this.containerEl);
+        if (!section) {
+          throw new Error("Could not locate the sqlite-query block in the note.");
+        }
+
+        await embedSqliteQuerySnapshot(
+          this.plugin.app,
+          this.ctx.sourcePath,
+          section,
+          block,
+          this.databasePath,
+          result,
+          parameters
+        );
+        new Notice("Embedded static query snapshot into the note.");
+      } catch (error) {
+        new Notice(error instanceof Error ? error.message : "Unknown embed error.");
+      }
+    };
+  }
+
+  private renderError(error: unknown): void {
+    this.containerEl.createEl("div", {
+      text: error instanceof Error ? error.message : "Unknown sqlite-query error.",
+      cls: "sqlite-query-error"
+    });
   }
 
   private resolveSource(source: string): string {
     if (source.startsWith("/")) {
-      return source.slice(1);
+      return normalizePath(source.slice(1));
     }
 
     const noteFolder = this.ctx.sourcePath.includes("/")
       ? this.ctx.sourcePath.slice(0, this.ctx.sourcePath.lastIndexOf("/"))
       : "";
 
-    return normalizePath(noteFolder ? `${noteFolder}/${source}` : source);
+    return resolveDotSegments(normalizePath(noteFolder ? `${noteFolder}/${source}` : source));
   }
+}
+
+// Vault events report plain paths, so "Notes/../data.db" has to become "data.db".
+// Leading ".." segments are kept, and rejected when the file is opened.
+function resolveDotSegments(path: string): string {
+  const segments: string[] = [];
+  for (const segment of path.split("/")) {
+    if (segment === ".") continue;
+    if (segment === ".." && segments.length > 0 && segments[segments.length - 1] !== "..") {
+      segments.pop();
+    } else {
+      segments.push(segment);
+    }
+  }
+  return segments.join("/");
+}
+
+function serializeParameters(parameters: SqlParameters): string {
+  return JSON.stringify([...parameters]);
 }

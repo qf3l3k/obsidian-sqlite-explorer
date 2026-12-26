@@ -1,5 +1,5 @@
 export type SqliteQueryViewMode = "table" | "list" | "value";
-export type SqliteQueryRefreshMode = "manual";
+export type SqliteQueryRefreshMode = "manual" | "auto";
 
 export interface SqliteQueryBlock {
   source: string;
@@ -65,8 +65,8 @@ export function parseSqliteQueryBlock(source: string): SqliteQueryBlock {
   }
 
   const refresh = (fields.get("refresh") ?? "manual").toLowerCase();
-  if (refresh !== "manual") {
-    throw new Error("sqlite-query refresh must be manual.");
+  if (refresh !== "manual" && refresh !== "auto") {
+    throw new Error("sqlite-query refresh must be one of: manual, auto.");
   }
 
   return {

@@ -66,3 +66,9 @@ sql: |
     /invalid sqlite-query line/i
   );
 });
+
+test("accepts automatic refresh and rejects unknown modes", () => {
+  const block = (refresh: string) => `source: a.db\nrefresh: ${refresh}\nsql: SELECT 1`;
+  assert.equal(parseSqliteQueryBlock(block("auto")).refresh, "auto");
+  assert.throws(() => parseSqliteQueryBlock(block("hourly")), /refresh must be one of/i);
+});
