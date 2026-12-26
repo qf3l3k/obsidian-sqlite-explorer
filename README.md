@@ -10,7 +10,7 @@ A desktop-only Obsidian plugin for browsing SQLite databases stored in your vaul
 
 - Opens SQLite database files from the vault file tree in a dedicated browser view
 - Table selector, schema inspector, read-only SQL runner, Markdown copy, and CSV export
-- `sqlite-query` fenced code blocks rendered in reading view with `table`, `list`, and `value` display modes
+- `sqlite-query` fenced code blocks rendered in reading view as tables, lists, single values, or bar and line charts
 - Static snapshot embedding — convert a live query block into a Markdown table frozen at a point in time
 - Configurable row limits for previews and query results
 - Per-database memory of the last selected table
