@@ -27,6 +27,7 @@ The plugin is organized around a few clear module boundaries:
 
 - `SqliteDatabaseSession` is the source of truth for query execution.
 - `validateReadOnlySql` is the single place for SQL rules shown to users. Sessions also set `PRAGMA query_only`, so SQLite itself rejects writes.
+- The plugin also runs on mobile, which has no Node.js. Files are read through the vault adapter, and the build and lint fail if `src/` imports a Node module. Avoid Node globals such as `Buffer` too, and regular expression lookbehind, which iOS before 16.4 cannot parse.
 - `readDatabaseImage` is the only way database files are read. It merges the `-wal` file in memory and never writes to disk.
 - UI modules call shared SQLite/session methods instead of implementing their own SQL behavior.
 - Reading-view `sqlite-query` blocks and the database browser share the same query safety rules and result limits.
@@ -59,3 +60,12 @@ The current tests focus on the most critical pure logic:
 - Every query in the README and the demo notes, against the databases in `docs/demo`
 
 These tests live under `tests/` and run through Node's built-in test runner. `scripts/run-tests.mjs` bundles them first, replacing `obsidian` with a stub. They need Node 24 for `node:sqlite`.
+
+### Testing on a phone or tablet
+
+`npm run build:test-vault` writes a zip file to `dist/`, named after the current commit. It contains a complete vault with the plugin enabled, the demo notes, a checklist and two large databases.
+
+- **Android:** unzip it into a folder such as `Documents`, then choose **Open folder as vault** in Obsidian.
+- **iPad and iPhone:** in the Files app, move the zip file to **On My iPad → Obsidian** and tap it. The folder then appears in Obsidian's vault list.
+
+Trust the vault when Obsidian asks about community plugins, then open **Test checklist**. Each build is a separate vault, so old ones can be deleted.

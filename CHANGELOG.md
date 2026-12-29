@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- The plugin works on mobile. Tap a line chart to read its values.
+
 ## [0.8.0] - 2026-12-26
 
 ### Added

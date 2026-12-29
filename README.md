@@ -1,6 +1,6 @@
 # SQLite Explorer for Obsidian
 
-A desktop-only Obsidian plugin for browsing SQLite databases stored in your vault. Open any `.sqlite`, `.sqlite3`, or `.db` file directly in Obsidian and query it with a read-only SQL runner, or embed live query results in your notes using fenced code blocks.
+An Obsidian plugin for browsing SQLite databases stored in your vault, on desktop and mobile. Open any `.sqlite`, `.sqlite3`, or `.db` file directly in Obsidian and query it with a read-only SQL runner, or embed live query results in your notes using fenced code blocks.
 
 <a href="https://buymeacoffee.com/qf3l3k">
   <img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" width="180">
@@ -38,6 +38,7 @@ npm run lint     # ESLint check
 npm run typecheck
 npm test         # run unit tests (needs Node 24)
 npm run build:demo  # rebuild the demo databases (needs Node 24)
+npm run build:test-vault  # pack the plugin and demo notes into a vault for testing on mobile (needs Node 24)
 ```
 
 ## Try the demo
@@ -249,9 +250,12 @@ The plugin remembers the last selected table for each database file across sessi
 ## Technical notes
 
 **Why sql.js?**  
-The plugin uses [sql.js](https://github.com/sql-js/sql.js) (SQLite compiled to WebAssembly) rather than native bindings like `better-sqlite3`. This avoids native Node/Electron rebuild requirements inside Obsidian's desktop runtime.
+The plugin uses [sql.js](https://github.com/sql-js/sql.js) (SQLite compiled to WebAssembly) rather than native bindings like `better-sqlite3`. This avoids native Node/Electron rebuilds and also works on phones and tablets, which have no Node.js.
 
 Since `0.6.0`, the sql.js WASM binary is embedded into `main.js` at build time. Release packages only need the standard Obsidian Community Plugin assets: `manifest.json`, `main.js`, and `styles.css`.
+
+**Mobile**  
+Databases are read into memory completely, so very large files may not open on a phone. If you use Obsidian Sync, databases only reach your phone when syncing of all other file types is turned on, and Sync limits the size of each file.
 
 **Read-only by design**  
 The database file is read into memory as a `Uint8Array` and opened as an in-memory SQLite database. No changes are ever written back to disk. Row caps (configurable in settings) limit memory use from large result sets.

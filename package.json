@@ -11,7 +11,8 @@
     "lint": "eslint src/ tests/",
     "lint:fix": "eslint src/ tests/ --fix",
     "test": "node scripts/run-tests.mjs",
-    "build:demo": "node scripts/build-demo.mjs"
+    "build:demo": "node scripts/build-demo.mjs",
+    "build:test-vault": "npm run build && node scripts/build-test-vault.mjs"
   },
   "keywords": [
     "obsidian",

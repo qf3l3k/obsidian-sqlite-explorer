@@ -135,7 +135,7 @@ function addReadout(
     });
   };
 
-  plot.onpointermove = (event) => {
+  const showNearest = (event: PointerEvent): void => {
     const bounds = plot.getBoundingClientRect();
     const pointer = ((event.clientX - bounds.left) / bounds.width) * 100;
     let nearest = 0;
@@ -144,7 +144,13 @@ function addReadout(
     });
     show(nearest);
   };
-  plot.onpointerleave = hide;
+  plot.onpointermove = showNearest;
+  plot.onpointerdown = showNearest;
+  plot.onpointerleave = (event) => {
+    // A finger leaves as soon as it is lifted, so keep the values readable
+    // until another part of the note is tapped.
+    if (event.pointerType !== "touch") hide();
+  };
   plot.onblur = hide;
   plot.onkeydown = (event) => {
     const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];

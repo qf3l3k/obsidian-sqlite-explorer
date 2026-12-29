@@ -8,7 +8,7 @@ const LITERALS_AND_COMMENTS =
 
 const NAMED_PARAMETER = /:([\p{L}_][\p{L}\p{N}_]*)/gu;
 // SQLite would silently treat these as NULL, since only :name gets a value.
-const UNSUPPORTED_PARAMETER = /\?|@|(?<![\p{L}\p{N}_$])\$[\p{L}_]/u;
+const UNSUPPORTED_PARAMETER = /\?|@|(?:^|[^\p{L}\p{N}_$])\$[\p{L}_]/u;
 
 export interface ValidatedSql {
   normalizedSql: string;

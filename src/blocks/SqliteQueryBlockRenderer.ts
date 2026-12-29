@@ -220,7 +220,7 @@ export class SqliteQueryBlockRenderer extends MarkdownRenderChild implements Hov
 
   private resolveSource(source: string): string {
     if (source.startsWith("/")) {
-      return normalizePath(source.slice(1));
+      return resolveDotSegments(normalizePath(source.slice(1)));
     }
 
     const noteFolder = this.ctx.sourcePath.includes("/")

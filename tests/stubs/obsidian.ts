@@ -1,5 +1,9 @@
 // Minimal runtime stand-in for the parts of the Obsidian API the tested modules use.
 
+import fs from "node:fs";
+import path from "node:path";
+
+// Reads real files, but offers only the functions that also exist on mobile.
 export class FileSystemAdapter {
   private readonly basePath: string;
 
@@ -7,8 +11,20 @@ export class FileSystemAdapter {
     this.basePath = basePath;
   }
 
-  getBasePath(): string {
-    return this.basePath;
+  exists(vaultPath: string): Promise<boolean> {
+    return Promise.resolve(fs.existsSync(path.join(this.basePath, vaultPath)));
+  }
+
+  stat(vaultPath: string): Promise<{ type: string; mtime: number; size: number } | null> {
+    const stats = fs.statSync(path.join(this.basePath, vaultPath), { throwIfNoEntry: false });
+    return Promise.resolve(
+      stats ? { type: stats.isFile() ? "file" : "folder", mtime: stats.mtimeMs, size: stats.size } : null
+    );
+  }
+
+  async readBinary(vaultPath: string): Promise<ArrayBuffer> {
+    const bytes = await fs.promises.readFile(path.join(this.basePath, vaultPath));
+    return new Uint8Array(bytes).buffer;
   }
 }
 

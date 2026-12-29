@@ -24,6 +24,8 @@ export default defineConfig(
     rules: {
       "@typescript-eslint/no-explicit-any": "off",
       "@typescript-eslint/no-floating-promises": "off",
+      // Only the plugin itself has to work without Node.js.
+      "import/no-nodejs-modules": "off",
     },
   }
 );
