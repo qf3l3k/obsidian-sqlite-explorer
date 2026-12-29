@@ -1,12 +1,15 @@
-import { FileView, Notice, TFile, WorkspaceLeaf } from "obsidian";
+import { FileView, Notice, TFile, WorkspaceLeaf, debounce } from "obsidian";
 import { SQLITE_DATABASE_VIEW_TYPE } from "../constants";
 import type { SqlitePlugin } from "../main";
-import type { DatabaseObject, QueryResult, SqliteDatabaseSession, TablePreview } from "../sqlite/SqliteService";
+import type { DatabaseObject, QueryResult, SortOrder, SqliteDatabaseSession } from "../sqlite/SqliteService";
 import type { SqlValue } from "sql.js";
 import { copyResultAsMarkdownTable, exportResultAsCsv } from "./exportHelpers";
 import { renderSchemaPanel } from "./SchemaPanel";
 import { renderQueryRunnerPanel } from "./QueryRunnerPanel";
 import { renderCell } from "./QueryResultRenderer";
+
+// Searching reads the whole table, so wait for a pause in typing.
+const SEARCH_DELAY_MS = 300;
 
 export class SqliteDatabaseView extends FileView {
   private session: SqliteDatabaseSession | null = null;
@@ -16,8 +19,15 @@ export class SqliteDatabaseView extends FileView {
   private queryText = "";
   private queryError: string | null = null;
   private queryResult: QueryResult | null = null;
-  private sortColumn: string | null = null;
-  private sortDirection: "asc" | "desc" = "asc";
+  private sort: SortOrder | null = null;
+  private pageStart = 0;
+  /** Rows matching the search. Null until counted. */
+  private rowCount: number | null = null;
+  private search = "";
+  private latestLoadId = 0;
+  private activeQueryEl: HTMLElement | null = null;
+  private resultsEl: HTMLElement | null = null;
+  private readonly renderSearchResults = debounce(() => this.renderResults(), SEARCH_DELAY_MS, true);
 
   constructor(leaf: WorkspaceLeaf, private readonly plugin: SqlitePlugin) {
     super(leaf);
@@ -52,17 +62,17 @@ export class SqliteDatabaseView extends FileView {
   }
 
   override onUnloadFile(): Promise<void> {
+    this.latestLoadId += 1;
     this.session?.close();
     this.session = null;
-    this.selectedTable = null;
-    this.queryError = null;
-    this.queryResult = null;
-    this.queryText = "";
+    this.selectTable(null);
     return Promise.resolve();
   }
 
   override async onRename(file: TFile): Promise<void> {
     this.file = file;
+    // The last selected table is stored by path, so take it along.
+    await this.plugin.setLastSelectedTable(file.path, this.selectedTable);
     await this.loadSession(file);
   }
 
@@ -74,6 +84,7 @@ export class SqliteDatabaseView extends FileView {
 
     try {
       await this.session.refresh();
+      this.rowCount = null;
       await this.renderLoadedState();
     } catch (error) {
       this.renderError(error);
@@ -81,16 +92,22 @@ export class SqliteDatabaseView extends FileView {
   }
 
   private async loadSession(file: TFile): Promise<void> {
+    const loadId = ++this.latestLoadId;
     this.session?.close();
     this.session = null;
-    this.selectedTable = null;
 
     try {
-      this.session = await this.plugin.openSessionForFile(file);
-      this.selectedTable = this.plugin.getLastSelectedTable(file.path);
+      const session = await this.plugin.openSessionForFile(file);
+      // Another file was opened, or the view was closed, while reading this one.
+      if (loadId !== this.latestLoadId) {
+        session.close();
+        return;
+      }
+      this.session = session;
+      this.selectTable(this.plugin.getLastSelectedTable(file.path));
       await this.renderLoadedState();
     } catch (error) {
-      this.renderError(error);
+      if (loadId === this.latestLoadId) this.renderError(error);
     }
   }
 
@@ -107,7 +124,8 @@ export class SqliteDatabaseView extends FileView {
     contentEl.empty();
 
     const tables = session.listTablesAndViews();
-    this.selectedTable = this.resolveSelectedTable(tables);
+    const availableTable = this.resolveSelectedTable(tables);
+    if (availableTable !== this.selectedTable) this.selectTable(availableTable);
     if (this.selectedTable) {
       await this.plugin.setLastSelectedTable(file.path, this.selectedTable);
     }
@@ -129,21 +147,7 @@ export class SqliteDatabaseView extends FileView {
       this.queryText = this.buildDefaultQuery(this.selectedTable);
     }
 
-    // A view over a missing table, or a virtual table sql.js has no module for,
-    // cannot be read. Keep the toolbar usable so another table can be selected.
-    let result: QueryResult | null = this.queryResult;
-    let previewError: string | null = null;
-    if (!result) {
-      try {
-        result = session.previewTable(this.selectedTable, this.plugin.settings.previewLimit);
-      } catch (error) {
-        previewError = this.toMessage(error);
-      }
-    }
-
-    if (result) {
-      this.renderActiveQuery(chrome, result);
-    }
+    this.activeQueryEl = chrome.createDiv({ cls: "sqlite-active-query" });
 
     if (this.isQueryRunnerVisible) {
       renderQueryRunnerPanel(chrome, {
@@ -161,22 +165,38 @@ export class SqliteDatabaseView extends FileView {
       });
     }
 
-    const schema = session.inspectTableSchema(this.selectedTable);
-    const columnTypes = new Map(schema.columns.map((col) => [col.name, col.type]));
-
     if (this.isSchemaVisible) {
-      renderSchemaPanel(body, schema);
+      renderSchemaPanel(body, session.inspectTableSchema(this.selectedTable));
     }
 
-    if (!result) {
-      body.createEl("p", {
-        text: `Could not read ${this.selectedTable}: ${previewError ?? "unknown error"}`,
+    this.resultsEl = body.createDiv({ cls: "sqlite-results" });
+    this.renderResults();
+  }
+
+  // Renders only the rows and what belongs to them. The toolbar stays, so the
+  // search box keeps its focus and the keyboard stays open on mobile.
+  private renderResults(): void {
+    const { session, selectedTable, file, resultsEl, activeQueryEl } = this;
+    if (!session || !selectedTable || !file || !resultsEl || !activeQueryEl) return;
+
+    resultsEl.empty();
+    activeQueryEl.empty();
+
+    // A view over a missing table, or a virtual table sql.js has no module for,
+    // cannot be read. Keep the toolbar usable so another table can be selected.
+    let result: QueryResult;
+    try {
+      result = this.queryResult ?? this.readPage(session, selectedTable);
+    } catch (error) {
+      resultsEl.createEl("p", {
+        text: `Could not read ${selectedTable}: ${this.toMessage(error)}`,
         cls: "sqlite-query-error"
       });
       return;
     }
 
-    const { copyButton, exportButton } = this.renderResultHeader(body, result);
+    this.renderActiveQuery(activeQueryEl, result);
+    const { copyButton, exportButton } = this.renderResultHeader(resultsEl, result);
 
     copyButton.onclick = async () => {
       try {
@@ -189,19 +209,49 @@ export class SqliteDatabaseView extends FileView {
 
     exportButton.onclick = async () => {
       try {
+        const { queryResult, sort, search } = this;
+        const exported = queryResult ?? session.readTable(selectedTable, { sort, search });
         const exportedPath = await exportResultAsCsv(
           this.plugin.app,
           file.path,
-          result,
-          this.queryResult ? "custom-query" : this.selectedTable ?? "preview"
+          exported,
+          queryResult ? "custom-query" : selectedTable
         );
-        new Notice(`Exported csv to ${exportedPath}`);
+        new Notice(`Exported ${exported.rows.length.toLocaleString()} rows to ${exportedPath}`);
       } catch (error) {
         new Notice(`Export failed: ${this.toMessage(error)}`);
       }
     };
 
-    this.renderResultGrid(body, result, columnTypes);
+    const { columns } = session.inspectTableSchema(selectedTable);
+    this.renderResultGrid(resultsEl, result, new Map(columns.map(({ name, type }) => [name, type])));
+  }
+
+  /** Selects a table and forgets everything that belonged to the previous one. */
+  private selectTable(tableName: string | null): void {
+    this.selectedTable = tableName;
+    this.queryText = tableName ? this.buildDefaultQuery(tableName) : "";
+    this.queryError = null;
+    this.queryResult = null;
+    this.sort = null;
+    this.pageStart = 0;
+    this.rowCount = null;
+    this.search = "";
+  }
+
+  private readPage(session: SqliteDatabaseSession, tableName: string): QueryResult {
+    const pageSize = this.plugin.settings.previewLimit;
+    this.rowCount ??= session.countRows(tableName, this.search);
+    // The table may have become shorter since the page was opened.
+    if (this.pageStart >= this.rowCount) {
+      this.pageStart = Math.max(0, Math.ceil(this.rowCount / pageSize) - 1) * pageSize;
+    }
+    return session.readTable(tableName, {
+      limit: pageSize,
+      offset: this.pageStart,
+      sort: this.sort,
+      search: this.search
+    });
   }
 
   // Picks the current table from the available list, falling back to the
@@ -240,17 +290,28 @@ export class SqliteDatabaseView extends FileView {
       option.selected = name === this.selectedTable;
     }
     selector.onchange = async () => {
-      this.selectedTable = selector.value || null;
-      this.queryText = this.selectedTable ? this.buildDefaultQuery(this.selectedTable) : "";
-      this.queryError = null;
-      this.queryResult = null;
-      this.sortColumn = null;
+      this.selectTable(selector.value || null);
       if (this.file) {
         await this.plugin.setLastSelectedTable(this.file.path, this.selectedTable);
       }
       await this.renderLoadedState();
     };
     selectorField.createEl("span", { text: "▾", cls: "sqlite-selector-chevron" });
+
+    // Custom queries have their own conditions, so there is nothing to search then.
+    if (this.selectedTable && !this.queryResult) {
+      const searchInput = leftGroup.createEl("input", {
+        cls: "sqlite-search",
+        attr: { type: "search", placeholder: "Search rows...", "aria-label": "Search rows" }
+      });
+      searchInput.value = this.search;
+      searchInput.oninput = () => {
+        this.search = searchInput.value;
+        this.pageStart = 0;
+        this.rowCount = null;
+        this.renderSearchResults();
+      };
+    }
 
     // View controls — Refresh + stable-label toggles with active state
     const rightGroup = toolbar.createDiv({ cls: "sqlite-toolbar-group" });
@@ -274,7 +335,7 @@ export class SqliteDatabaseView extends FileView {
       text: "Query",
       cls: this.isQueryRunnerVisible ? "sqlite-toggle mod-cta" : "sqlite-toggle"
     });
-    queryButton.setAttr("title", "Toggle the read-only query runner. Run queries with Cmd+Enter.");
+    queryButton.setAttr("title", "Toggle the read-only query runner. Run queries with Ctrl+Enter or Cmd+Enter.");
     queryButton.setAttr("aria-pressed", this.isQueryRunnerVisible ? "true" : "false");
     queryButton.onclick = async () => {
       this.isQueryRunnerVisible = !this.isQueryRunnerVisible;
@@ -285,24 +346,23 @@ export class SqliteDatabaseView extends FileView {
     };
   }
 
-  private renderActiveQuery(chrome: HTMLElement, result: QueryResult | TablePreview): void {
+  private renderActiveQuery(container: HTMLElement, result: QueryResult): void {
     if (!this.queryResult && !this.isQueryRunnerVisible) {
       return;
     }
 
-    const activeQuery = chrome.createDiv({ cls: "sqlite-active-query" });
-    activeQuery.createEl("div", {
+    container.createEl("div", {
       text: this.queryResult ? "Active query" : "Default preview",
       cls: "sqlite-active-query-label"
     });
-    activeQuery.createEl("pre", { text: result.sql, cls: "sqlite-query" });
+    container.createEl("pre", { text: result.sql, cls: "sqlite-query" });
   }
 
   // Renders the result header and returns the Copy and Export buttons so their
   // onclick handlers can be wired once the current result is known.
   private renderResultHeader(
     body: HTMLElement,
-    result: QueryResult | TablePreview
+    result: QueryResult
   ): { copyButton: HTMLButtonElement; exportButton: HTMLButtonElement } {
     const resultHeader = body.createDiv({ cls: "sqlite-result-header" });
 
@@ -315,24 +375,51 @@ export class SqliteDatabaseView extends FileView {
     const resultRight = resultHeader.createDiv({ cls: "sqlite-result-right" });
 
     const resultMeta = resultRight.createDiv({ cls: "sqlite-result-meta" });
-    resultMeta.createEl("span", {
-      text: result.truncated ? `${result.rows.length}+ results` : `${result.rows.length} results`,
-      cls: "sqlite-result-count"
-    });
+    if (this.queryResult) {
+      resultMeta.createEl("span", {
+        text: result.truncated ? `${result.rows.length}+ results` : `${result.rows.length} results`,
+        cls: "sqlite-result-count"
+      });
+    } else {
+      this.renderPager(resultMeta, result.rows.length);
+    }
     if (result.truncated) {
       resultMeta.createEl("span", { text: "Limited by max result size", cls: "sqlite-result-context" });
     }
 
     const copyButton = resultRight.createEl("button", { text: "Copy as Markdown", cls: "sqlite-result-action" });
-    copyButton.setAttr("title", "Copy the currently displayed result as a markdown table.");
+    copyButton.setAttr("title", "Copy the rows shown here as a Markdown table.");
 
     const exportButton = resultRight.createEl("button", { text: "Export CSV", cls: "sqlite-result-action" });
-    exportButton.setAttr("title", "Export the current result into a csv file inside the vault.");
+    exportButton.setAttr("title", this.queryResult ? "Export these rows to a CSV file in the vault." : "Export the whole table, or all rows matching the search, to a CSV file in the vault.");
 
     return { copyButton, exportButton };
   }
 
-  private renderResultGrid(body: HTMLElement, result: QueryResult | TablePreview, columnTypes: Map<string, string> = new Map()): void {
+  private renderPager(container: HTMLElement, shownRows: number): void {
+    const rowCount = this.rowCount ?? shownRows;
+    const pageEnd = this.pageStart + shownRows;
+    const range = shownRows > 0 ? `${(this.pageStart + 1).toLocaleString()}–${pageEnd.toLocaleString()} of ` : "";
+    container.createEl("span", {
+      text: `${range}${rowCount.toLocaleString()} ${this.search ? "matching " : ""}${rowCount === 1 ? "row" : "rows"}`,
+      cls: "sqlite-result-count"
+    });
+    if (rowCount <= shownRows) return;
+
+    const pageSize = this.plugin.settings.previewLimit;
+    const addButton = (text: string, label: string, target: number, isEnabled: boolean): void => {
+      const button = container.createEl("button", { text, cls: "sqlite-result-action", attr: { "aria-label": label } });
+      button.disabled = !isEnabled;
+      button.onclick = () => {
+        this.pageStart = target;
+        this.renderResults();
+      };
+    };
+    addButton("‹", "Previous rows", Math.max(0, this.pageStart - pageSize), this.pageStart > 0);
+    addButton("›", "Next rows", pageEnd, pageEnd < rowCount);
+  }
+
+  private renderResultGrid(body: HTMLElement, result: QueryResult, columnTypes: Map<string, string> = new Map()): void {
     const gridWrap = body.createDiv({ cls: "sqlite-grid-wrap" });
     const table = gridWrap.createEl("table", { cls: "sqlite-table" });
     const thead = table.createEl("thead");
@@ -349,20 +436,16 @@ export class SqliteDatabaseView extends FileView {
         thLabels.createEl("span", { text: colType.toLowerCase(), cls: "sqlite-th-type" });
       }
 
-      const isActive = this.sortColumn === column;
+      const direction = this.sort?.column === column ? this.sort.direction : null;
       thWrap.createEl("span", {
-        text: isActive ? (this.sortDirection === "asc" ? "↑" : "↓") : "↕",
-        cls: isActive ? "sqlite-sort-icon sqlite-sort-icon-active" : "sqlite-sort-icon",
+        text: direction ? { asc: "↑", desc: "↓" }[direction] : "↕",
+        cls: direction ? "sqlite-sort-icon sqlite-sort-icon-active" : "sqlite-sort-icon",
       });
 
-      th.onclick = async () => {
-        if (this.sortColumn === column) {
-          this.sortDirection = this.sortDirection === "asc" ? "desc" : "asc";
-        } else {
-          this.sortColumn = column;
-          this.sortDirection = "asc";
-        }
-        await this.renderLoadedState();
+      th.onclick = () => {
+        this.sort = { column, direction: direction === "asc" ? "desc" : "asc" };
+        this.pageStart = 0;
+        this.renderResults();
       };
     }
 
@@ -373,14 +456,17 @@ export class SqliteDatabaseView extends FileView {
       const cell = row.createEl("td", {
         text: this.queryResult
           ? "The query completed successfully but returned no rows."
-          : "This table preview returned no rows.",
+          : this.search
+            ? "No rows contain this text."
+            : "This table is empty.",
         cls: "sqlite-muted"
       });
       cell.colSpan = Math.max(result.columns.length, 1);
       return;
     }
 
-    const rows = this.sortRows(result.rows, result.columns);
+    // Tables are sorted by SQLite, so that sorting covers more than this page.
+    const rows = this.queryResult ? this.sortRows(result.rows, result.columns) : result.rows;
     for (const rowValues of rows) {
       const row = tbody.createEl("tr");
       for (const value of rowValues) {
@@ -390,9 +476,10 @@ export class SqliteDatabaseView extends FileView {
   }
 
   private sortRows(rows: SqlValue[][], columns: string[]): SqlValue[][] {
-    if (!this.sortColumn) return rows;
+    const { sort } = this;
+    if (!sort) return rows;
 
-    const colIndex = columns.indexOf(this.sortColumn);
+    const colIndex = columns.indexOf(sort.column);
     if (colIndex < 0) return rows;
 
     return [...rows].sort((a, b) => {
@@ -408,7 +495,7 @@ export class SqliteDatabaseView extends FileView {
           ? Number(aVal > bVal) - Number(aVal < bVal)
           : this.sortableText(aVal).localeCompare(this.sortableText(bVal), undefined, { numeric: true, sensitivity: "base" });
 
-      return this.sortDirection === "desc" ? -cmp : cmp;
+      return sort.direction === "desc" ? -cmp : cmp;
     });
   }
 
@@ -422,7 +509,7 @@ export class SqliteDatabaseView extends FileView {
     try {
       this.queryResult = this.session.runReadOnlyQuery(this.queryText, this.plugin.settings.maxQueryResultRows);
       this.queryError = null;
-      this.sortColumn = null;
+      this.sort = null;
     } catch (error) {
       this.queryResult = null;
       this.queryError = this.toMessage(error);
@@ -432,10 +519,7 @@ export class SqliteDatabaseView extends FileView {
   }
 
   private async resetQuery(): Promise<void> {
-    this.queryText = this.selectedTable ? this.buildDefaultQuery(this.selectedTable) : "";
-    this.queryError = null;
-    this.queryResult = null;
-    this.sortColumn = null;
+    this.selectTable(this.selectedTable);
     await this.renderLoadedState();
   }
 

@@ -1,7 +1,8 @@
-import { TFile, normalizePath } from "obsidian";
+import { normalizePath } from "obsidian";
 import type { App, MarkdownSectionInformation } from "obsidian";
 import type { QueryResult, SqlParameters } from "../sqlite/SqliteService";
 import type { SqliteQueryBlock } from "./sqliteQueryBlockParser";
+import { escapeMarkdownCell } from "../ui/exportHelpers";
 import type { NoteLinks } from "./noteLinks";
 
 export async function embedSqliteQuerySnapshot(
@@ -14,15 +15,13 @@ export async function embedSqliteQuerySnapshot(
   parameters: SqlParameters,
   links: NoteLinks
 ): Promise<void> {
-  const file = app.vault.getAbstractFileByPath(normalizePath(sourcePath));
-  if (!(file instanceof TFile)) {
+  const file = app.vault.getFileByPath(normalizePath(sourcePath));
+  if (!file) {
     throw new Error("Could not locate the source note for embedding.");
   }
 
-  const current = await app.vault.read(file);
   const replacement = buildEmbeddedMarkdown(block, resolvedSource, result, parameters, links);
-  const updated = replaceSection(current, section, replacement);
-  await app.vault.modify(file, updated);
+  await app.vault.process(file, (current) => replaceSection(current, section, replacement));
 }
 
 function buildEmbeddedMarkdown(
@@ -68,7 +67,7 @@ function renderTable(result: QueryResult, links: NoteLinks): string {
   }
 
   const lines = [
-    `| ${result.columns.join(" | ")} |`,
+    `| ${result.columns.map(escapeMarkdownCell).join(" | ")} |`,
     `| ${result.columns.map(() => "---").join(" | ")} |`
   ];
 
@@ -78,7 +77,7 @@ function renderTable(result: QueryResult, links: NoteLinks): string {
   }
 
   for (const row of result.rows) {
-    lines.push(`| ${row.map((value, index) => escapeMarkdownTableCell(links.toMarkdown(value, index))).join(" | ")} |`);
+    lines.push(`| ${row.map((value, index) => escapeMarkdownCell(links.toMarkdown(value, index))).join(" | ")} |`);
   }
 
   return lines.join("\n");
@@ -131,8 +130,4 @@ function replaceSection(content: string, section: MarkdownSectionInformation, re
   }
 
   throw new Error("Could not map the rendered sqlite-query block back to the note source.");
-}
-
-function escapeMarkdownTableCell(value: string): string {
-  return value.replace(/\|/g, "\\|").replace(/\n/g, "<br>");
 }

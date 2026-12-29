@@ -115,6 +115,40 @@
   background: var(--background-primary);
 }
 
+/* Little is left for the rows once the toolbar wraps and the query runner is
+   open, so give them a minimum height and scroll the whole view instead. */
+@media (max-width: 600px) {
+  .sqlite-view .sqlite-root {
+    overflow-y: auto;
+  }
+
+  .sqlite-root > .sqlite-chrome {
+    position: static;
+    flex: none;
+  }
+
+  .sqlite-root > .sqlite-body {
+    flex: 1 0 70%;
+  }
+}
+
+.sqlite-active-query:empty {
+  display: none;
+}
+
+.sqlite-results {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.sqlite-toolbar input.sqlite-search {
+  flex: 1 1 160px;
+  min-width: 0;
+  max-width: 320px;
+}
+
 .sqlite-active-query {
   display: flex;
   flex-direction: column;
@@ -129,6 +163,9 @@
 }
 
 .sqlite-query {
+  /* A search in a table with many columns makes this long. */
+  max-height: 88px;
+  overflow-y: auto;
   margin: 0;
   padding: 8px 10px;
   border: 1px solid var(--background-modifier-border);

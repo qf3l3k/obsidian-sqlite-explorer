@@ -12,7 +12,8 @@ An Obsidian plugin for browsing SQLite databases stored in your vault, on deskto
 - Table selector, schema inspector, read-only SQL runner, Markdown copy, and CSV export
 - `sqlite-query` fenced code blocks rendered in reading view as tables, lists, single values, or bar and line charts
 - Static snapshot embedding — convert a live query block into a Markdown table frozen at a point in time
-- Configurable row limits for previews and query results
+- Searching, sorting and paging across whole tables
+- Configurable page size and query result limit
 - Per-database memory of the last selected table
 
 ## Installation
@@ -20,7 +21,7 @@ An Obsidian plugin for browsing SQLite databases stored in your vault, on deskto
 ### Community Plugins
 
 1. Open `Settings -> Community Plugins`.
-2. Search for `SQL Explorer`.
+2. Search for `SQLite Explorer`.
 3. Install and enable.
 
 ### From vault plugin folder
@@ -59,11 +60,14 @@ Open any `.sqlite`, `.sqlite3`, or `.db` file from the vault file tree. Obsidian
 | Control | Description |
 |---------|-------------|
 | Table selector | Switch between user tables in the database |
+| Search rows | Show only rows that contain the text in any column |
 | Refresh | Reload the database file from disk |
 | Show/Hide Schema | Toggle column schema for the selected table (name, type, primary key, nullability, default) |
 | Show/Hide Query | Toggle the read-only SQL runner |
-| Copy Markdown | Copy the current result grid as a Markdown table |
-| Export CSV | Save the current result as a CSV file next to the database in the vault |
+| Column headers | Sort by a column, across the whole table |
+| ‹ and › | Show the previous or next rows |
+| Copy as Markdown | Copy the rows shown as a Markdown table |
+| Export CSV | Save the whole table, all rows matching the search, or the result of your query as a CSV file next to the database in the vault |
 
 You can also open a database file via the command palette: **Open current SQLite file in database browser**.
 
@@ -238,11 +242,11 @@ When a note contains several `sqlite-query` blocks referencing the same database
 
 ## Settings
 
-Open **Settings → SQLite Plugin** to configure:
+Open **Settings → SQLite Explorer** to configure:
 
 | Setting | Default | Description |
 |---------|---------|-------------|
-| Preview row limit | 100 | Maximum rows shown when browsing a table in the database view |
+| Rows per page | 100 | Rows shown at a time when browsing a table in the database view |
 | Max query result rows | 500 | Maximum rows returned by custom queries and `sqlite-query` blocks |
 
 The plugin remembers the last selected table for each database file across sessions.

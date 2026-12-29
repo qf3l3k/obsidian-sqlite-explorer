@@ -1,7 +1,7 @@
 import initSqlJs, { type Database, type SqlJsStatic, type SqlValue } from "sql.js";
 import wasmBinary from "sql.js/dist/sql-wasm.wasm";
 import { normalizePath, type DataAdapter, type TFile, type Vault } from "obsidian";
-import { DEFAULT_LIMIT, SUPPORTED_EXTENSION_SET } from "../constants";
+import { SUPPORTED_EXTENSION_SET } from "../constants";
 import { readDatabaseImage } from "./databaseFile";
 import { validateReadOnlySql } from "./sqlValidation";
 
@@ -15,12 +15,19 @@ export interface DatabaseObject {
   type: "table" | "view";
 }
 
-export interface TablePreview {
-  tableName: string;
-  columns: string[];
-  rows: SqlValue[][];
-  sql: string;
-  truncated: boolean;
+export interface SortOrder {
+  column: string;
+  direction: "asc" | "desc";
+}
+
+export interface TablePageOptions {
+  /** Rows to read. Leave out to read all of them. */
+  limit?: number;
+  /** Rows to skip. */
+  offset?: number;
+  sort?: SortOrder | null;
+  /** Only reads rows containing this text in any column. */
+  search?: string;
 }
 
 export interface QueryResult {
@@ -82,15 +89,24 @@ export class SqliteDatabaseSession {
     }));
   }
 
-  previewTable(tableName: string, limit = DEFAULT_LIMIT): TablePreview {
-    const safeLimit = Number.isFinite(limit) && limit > 0 ? Math.floor(limit) : DEFAULT_LIMIT;
-    const selectSql = `SELECT * FROM ${this.quoteIdentifier(tableName)}`;
+  /** Counts the rows of a table or view, or only those containing the search text. */
+  countRows(tableName: string, search = ""): number {
+    const { rows } = this.readRows(
+      `SELECT COUNT(*) FROM ${this.quoteIdentifier(tableName)}${this.buildSearchClause(tableName, search)}`
+    );
+    return Number(rows[0][0]);
+  }
 
-    return {
-      tableName,
-      ...this.readRows(selectSql, safeLimit),
-      sql: `${selectSql} LIMIT ${safeLimit}`
-    };
+  /** Reads part of a table or view. Sorting applies to the whole table, not only to that part. */
+  readTable(tableName: string, { limit, offset = 0, sort, search = "" }: TablePageOptions = {}): QueryResult {
+    const sql = [
+      `SELECT * FROM ${this.quoteIdentifier(tableName)}${this.buildSearchClause(tableName, search)}`,
+      sort ? `ORDER BY ${this.buildSortTerms(tableName, sort)}` : "",
+      limit === undefined ? "" : `LIMIT ${Math.max(1, Math.floor(limit))}`,
+      limit !== undefined && offset > 0 ? `OFFSET ${Math.floor(offset)}` : ""
+    ].filter(Boolean).join(" ");
+
+    return { ...this.readRows(sql), sql };
   }
 
   inspectTableSchema(tableName: string): TableSchema {
@@ -200,6 +216,33 @@ export class SqliteDatabaseSession {
     } finally {
       statement.free();
     }
+  }
+
+  // The text is part of the SQL instead of a parameter, because the browser shows
+  // the statement and it should also work when copied.
+  private buildSearchClause(tableName: string, search: string): string {
+    if (!search) return "";
+    const pattern = `%${search.replace(/[\\%_]/g, "\\$&")}%`.replace(/'/g, "''");
+    const { columns } = this.readRows(`SELECT * FROM ${this.quoteIdentifier(tableName)} LIMIT 0`);
+    const conditions = columns.map((column) => {
+      const name = this.quoteIdentifier(column);
+      return `(typeof(${name}) != 'blob' AND ${name} LIKE '${pattern}' ESCAPE '\\')`;
+    });
+    return ` WHERE (${conditions.join(" OR ")})`;
+  }
+
+  private buildSortTerms(tableName: string, { column, direction }: SortOrder): string {
+    const name = this.quoteIdentifier(column);
+    const terms = [`${name} IS NULL`, `${name} COLLATE NOCASE ${direction.toUpperCase()}`];
+
+    // Rows with equal values need a fixed order, or they could show up on two pages.
+    const keys = this.inspectTableSchema(tableName).columns.filter((entry) => entry.primaryKey);
+    if (keys.length > 0) {
+      terms.push(...keys.map((key) => this.quoteIdentifier(key.name)));
+    } else if (this.listTablesAndViews().some(({ name: table, type }) => table === tableName && type === "table")) {
+      terms.push("rowid");
+    }
+    return terms.join(", ");
   }
 
   private quoteIdentifier(identifier: string): string {

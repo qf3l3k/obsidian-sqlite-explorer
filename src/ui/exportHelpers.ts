@@ -26,7 +26,7 @@ function toMarkdownTable(result: QueryResult): string {
   }
 
   const lines = [
-    `| ${result.columns.join(" | ")} |`,
+    `| ${result.columns.map(escapeMarkdownCell).join(" | ")} |`,
     `| ${result.columns.map(() => "---").join(" | ")} |`
   ];
 
@@ -87,12 +87,13 @@ export function formatCellAsText(value: SqlValue): string {
   return `${value}`;
 }
 
-function escapeMarkdownCell(value: string): string {
+/** Escapes text for use in a Markdown table cell. */
+export function escapeMarkdownCell(value: string): string {
   return value.replace(/\|/g, "\\|").replace(/\n/g, "<br>");
 }
 
 function escapeCsvCell(value: string): string {
-  if (/[",\n]/.test(value)) {
+  if (/[",\r\n]/.test(value)) {
     return `"${value.replace(/"/g, "\"\"")}"`;
   }
 
