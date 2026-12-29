@@ -4,7 +4,7 @@ disk_warning: 65
 today: 2026-04-21
 ---
 
-An infrastructure inventory, queried live from `infrastructure.sqlite`. If you see code instead of results, switch to reading view and check that the **SQLite Explorer** plugin is enabled.
+An infrastructure inventory, queried live from `infrastructure.sqlite`. If you see code instead of results, leave source mode and check that the **SQLite Explorer** plugin is enabled.
 
 Change `environment` (`production`, `staging` or `development`) or `disk_warning` in the properties above and the results follow. The sample data ends on 21 April 2026, so `today` is a property too.
 

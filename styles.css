@@ -510,6 +510,7 @@
   border: 1px solid var(--background-modifier-border);
   border-radius: 999px;
   background: transparent;
+  font-size: var(--font-ui-smaller);
 }
 
 .sqlite-meta-pill-label {
@@ -570,6 +571,41 @@
 
 .sqlite-block-grid-wrap {
   overflow: auto;
+}
+
+/* Obsidian styles every table in a note, which needs more specific rules to undo. */
+.sqlite-block table.sqlite-table {
+  width: 100%;
+  margin: 0;
+}
+
+.sqlite-block table.sqlite-table th,
+.sqlite-block table.sqlite-table td {
+  max-width: none;
+  padding: 6px 12px;
+  border-width: 0 1px 1px 0;
+  font-size: var(--font-ui-small);
+  line-height: 1.4;
+  white-space: normal;
+  word-break: normal;
+  overflow-wrap: break-word;
+}
+
+.sqlite-block table.sqlite-table th {
+  font-size: var(--font-ui-smaller);
+}
+
+.sqlite-block table.sqlite-table tr > :last-child {
+  border-right-width: 0;
+}
+
+.sqlite-block table.sqlite-table tbody tr:last-child > td {
+  border-bottom-width: 0;
+}
+
+/* Live Preview draws its own frame on hover, so leave no gap inside it. */
+.cm-embed-block .sqlite-block {
+  margin: 0;
 }
 
 .sqlite-block-list {

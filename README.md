@@ -6,11 +6,13 @@ An Obsidian plugin for browsing SQLite databases stored in your vault, on deskto
   <img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" width="180">
 </a>
 
+![A note with a line chart and a bar chart drawn from a SQLite database](./docs/images/infrastructure.png)
+
 ## Features
 
 - Opens SQLite database files from the vault file tree in a dedicated browser view
 - Table selector, schema inspector, read-only SQL runner, Markdown copy, and CSV export
-- `sqlite-query` fenced code blocks rendered in reading view as tables, lists, single values, or bar and line charts
+- `sqlite-query` fenced code blocks rendered as tables, lists, single values, or bar and line charts
 - Static snapshot embedding — convert a live query block into a Markdown table frozen at a point in time
 - Searching, sorting and paging across whole tables
 - Configurable page size and query result limit
@@ -55,6 +57,8 @@ Copy a whole folder to the top level of your vault to try it. The examples below
 
 Open any `.sqlite`, `.sqlite3`, or `.db` file from the vault file tree. Obsidian routes it to the SQLite browser view automatically.
 
+![The database browser showing a table with 1,431 rows](./docs/images/browser.png)
+
 **Toolbar controls:**
 
 | Control | Description |
@@ -73,7 +77,7 @@ You can also open a database file via the command palette: **Open current SQLite
 
 ## sqlite-query Blocks
 
-Embed a live database query in any note using a fenced `sqlite-query` block. Blocks render in **reading view** only.
+Embed a live database query in any note using a fenced `sqlite-query` block. Blocks render in reading view and Live Preview, but not in source mode.
 
 ### Basic syntax
 
