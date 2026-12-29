@@ -2,6 +2,27 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- The database browser can page through whole tables and shows their number of rows. Before, only the first rows were reachable.
+- A search box in the database browser finds rows containing a text in any column.
+
+### Changed
+
+- Sorting a table in the database browser sorts the whole table. Before, only the rows on screen were sorted.
+- **Export CSV** exports the whole table instead of only the rows on screen.
+- The **Preview row limit** setting is now called **Rows per page** and allows up to 500 rows.
+
+### Fixed
+
+- **Embed** no longer risks overwriting an edit made to the note at the same moment.
+- On phones, the database browser keeps room for the rows when the query runner is open.
+- Copied and embedded tables stay intact when a column name contains `|`.
+- Quickly switching between databases no longer shows the wrong one.
+- **Open current database file in database browser** is only offered when a database is open, instead of failing silently.
+
 ## [0.9.0] - 2026-12-29
 
 ### Added

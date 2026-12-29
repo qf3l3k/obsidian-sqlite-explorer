@@ -15,11 +15,11 @@ export class SqliteSettingTab extends PluginSettingTab {
       .setHeading();
 
     new Setting(containerEl)
-      .setName("Preview row limit")
-      .setDesc("Used for table preview row limits.")
+      .setName("Rows per page")
+      .setDesc("How many rows the database browser shows at a time.")
       .addSlider((slider) =>
         slider
-          .setLimits(1, 100, 1)
+          .setLimits(10, 500, 10)
           .setValue(this.plugin.settings.previewLimit)
           .setDynamicTooltip()
           .onChange(async (value) => {

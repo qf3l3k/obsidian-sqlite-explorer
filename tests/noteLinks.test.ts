@@ -33,9 +33,10 @@ function createApp() {
       trigger: (_name: string, details: Record<string, unknown>) => hovered.push(details)
     },
     vault: {
-      getAbstractFileByPath: () => note,
+      getFileByPath: () => note,
       read: () => Promise.resolve(state.content),
-      modify: (_file: TFile, content: string) => Promise.resolve((state.content = content))
+      process: (_file: TFile, change: (content: string) => string) =>
+        Promise.resolve((state.content = change(state.content)))
     }
   };
   return { app: app as unknown as App, opened, hovered, state };

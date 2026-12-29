@@ -38,13 +38,12 @@ export default class SqlitePlugin extends Plugin {
     this.addCommand({
       id: "open-current-sqlite-file",
       name: "Open current database file in database browser",
-      callback: async () => {
+      checkCallback: (isChecking) => {
         const file = this.app.workspace.getActiveFile();
-        if (!file || !this.isSupportedDatabaseFile(file)) {
-          throw new Error("Open a supported database file first.");
-        }
+        if (!file || !this.isSupportedDatabaseFile(file)) return false;
 
-        await this.openDatabaseFile(file);
+        if (!isChecking) void this.openDatabaseFile(file);
+        return true;
       }
     });
   }

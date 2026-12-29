@@ -55,9 +55,69 @@ test("lists tables before views and hides internal tables", async (t) => {
   ]);
 });
 
+test("sorts whole tables, with empty values last", async (t) => {
+  const session = await createFixture(t, `
+    CREATE TABLE t (id INTEGER, name TEXT);
+    INSERT INTO t VALUES (1, 'b'), (2, NULL), (3, 'C'), (4, 'a');
+  `).open();
+  const read = (direction: "asc" | "desc", limit?: number) =>
+    session.readTable("t", { limit, sort: { column: "name", direction } }).rows.map(([id]) => id);
+
+  assert.deepEqual(read("asc"), [4, 1, 3, 2]);
+  assert.deepEqual(read("desc"), [3, 1, 4, 2]);
+  assert.deepEqual(read("desc", 1), [3]);
+});
+
+test("searches all columns for the exact text", async (t) => {
+  const session = await createFixture(t, `
+    CREATE TABLE t (id INTEGER, "odd ""name" TEXT, amount REAL, data BLOB);
+    INSERT INTO t VALUES (1, '100% sure', 7.25, NULL), (2, 'it''s_ok', NULL, x'616263'), (3, 'back\\slash', 12, NULL), (4, 'ABC', 0, NULL);
+  `).open();
+  const find = (search: string) => {
+    const ids = session.readTable("t", { search }).rows.map(([id]) => id);
+    assert.equal(session.countRows("t", search), ids.length);
+    return ids;
+  };
+
+  assert.deepEqual(find("abc"), [4]);
+  assert.deepEqual(find("%"), [1]);
+  assert.deepEqual(find("_"), [2]);
+  assert.deepEqual(find("it's"), [2]);
+  assert.deepEqual(find("\\"), [3]);
+  assert.deepEqual(find("7.2"), [1]);
+  assert.deepEqual(find("' OR 1=1 --"), []);
+  assert.deepEqual(find(""), [1, 2, 3, 4]);
+
+  const { sql } = session.readTable("t", { search: "it's", limit: 5, sort: { column: "id", direction: "desc" } });
+  assert.deepEqual(session.runReadOnlyQuery(sql).rows.map(([id]) => id), [2]);
+});
+
+test("pages show every row once, even if many have equal values", async (t) => {
+  const numbers = "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 250)";
+  const session = await createFixture(t, `
+    CREATE TABLE plain (id INTEGER, category TEXT);
+    CREATE TABLE "no ""rowid" (id INTEGER, part INTEGER, category TEXT, PRIMARY KEY (part, id)) WITHOUT ROWID;
+    INSERT INTO plain ${numbers} SELECT i, i % 3 FROM n;
+    INSERT INTO "no ""rowid" ${numbers} SELECT i, i % 2, i % 3 FROM n;
+    CREATE VIEW filtered AS SELECT * FROM plain WHERE id <= 100;
+  `).open();
+
+  for (const table of ["plain", 'no "rowid']) {
+    assert.equal(session.countRows(table), 250);
+    const seen = [0, 100, 200].flatMap((offset) =>
+      session.readTable(table, { limit: 100, offset, sort: { column: "category", direction: "desc" } }).rows
+    );
+    assert.equal(seen.length, 250);
+    assert.equal(new Set(seen.map(([id]) => id)).size, 250);
+  }
+
+  assert.equal(session.countRows("filtered"), 100);
+  assert.equal(session.readTable("filtered", { limit: 1, sort: { column: "id", direction: "desc" } }).rows[0][0], 100);
+});
+
 test("returns columns for empty tables", async (t) => {
   const session = await createFixture(t, "CREATE TABLE t (a, b)").open();
-  assert.deepEqual(session.previewTable("t").columns, ["a", "b"]);
+  assert.deepEqual(session.readTable("t").columns, ["a", "b"]);
   assert.deepEqual(session.runReadOnlyQuery("SELECT a FROM t").columns, ["a"]);
 });
 

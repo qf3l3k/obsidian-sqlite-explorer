@@ -64,7 +64,7 @@ export function renderQueryRunnerPanel(
   }
 
   panel.createEl("p", {
-    text: "Allowed: a single select statement, or with leading to select. Run with Cmd+Enter.",
+    text: "Allowed: a single select statement, or with leading to select. Run with Ctrl+Enter or Cmd+Enter.",
     cls: "sqlite-muted"
   });
 }

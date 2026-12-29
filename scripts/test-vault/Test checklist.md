@@ -33,6 +33,9 @@ sql: |
 
 - [ ] `infrastructure/infrastructure.sqlite` opens from the file list
 - [ ] Switching tables works
+- [ ] In `daily_metrics`, the arrows page through all 1,431 rows
+- [ ] Sorting by `cpu_percent` shows the highest value of the whole table
+- [ ] Searching for `2026-03-1` finds 160 rows, and the keyboard stays open while typing
 - [ ] **Schema** and **Query** work, including typing and running a query
 - [ ] Nothing at the bottom is hidden behind the toolbar of Obsidian
 - [ ] **Copy as Markdown** works
