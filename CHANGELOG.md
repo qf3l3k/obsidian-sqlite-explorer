@@ -19,6 +19,7 @@ All notable changes to this project will be documented in this file.
 
 - **Embed** no longer risks overwriting an edit made to the note at the same moment.
 - On phones, the database browser keeps room for the rows when the query runner is open.
+- Tables in `sqlite-query` blocks no longer have gaps around them or cramped rows.
 - Copied and embedded tables stay intact when a column name contains `|`.
 - Quickly switching between databases no longer shows the wrong one.
 - **Open current database file in database browser** is only offered when a database is open, instead of failing silently.

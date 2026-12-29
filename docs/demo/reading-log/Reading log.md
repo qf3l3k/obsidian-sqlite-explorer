@@ -4,7 +4,7 @@ book_goal: 15
 page_goal: 4500
 ---
 
-A year of reading, queried live from `reading.sqlite`. If you see code instead of results, switch to reading view and check that the **SQLite Explorer** plugin is enabled.
+A year of reading, queried live from `reading.sqlite`. If you see code instead of results, leave source mode and check that the **SQLite Explorer** plugin is enabled.
 
 Change `year`, `book_goal` or `page_goal` in the properties above and the results follow. Click `reading.sqlite` in the file list to browse the tables themselves.
 
