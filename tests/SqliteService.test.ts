@@ -155,8 +155,14 @@ test("a failed refresh keeps the session usable", async (t) => {
   const { file, open } = createFixture(t, "CREATE TABLE t (id); INSERT INTO t VALUES (1)");
   const session = await open();
   fs.renameSync(file, `${file}.moved`);
-  await assert.rejects(session.refresh(), /ENOENT/);
+  await assert.rejects(session.refresh(), /not found: test\.db/);
   assert.deepEqual(ids(session), [1]);
+});
+
+test("rejects paths outside the vault", async () => {
+  const service = new SqliteService({ adapter: {} } as unknown as Vault);
+  await assert.rejects(service.openDatabasePath("../other.db"), /must stay inside the vault/);
+  await assert.rejects(service.openDatabasePath("notes/../../other.db"), /must stay inside the vault/);
 });
 
 test("binds parameters as values, never as SQL", async (t) => {

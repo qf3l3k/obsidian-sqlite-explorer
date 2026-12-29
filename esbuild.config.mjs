@@ -1,16 +1,9 @@
 import esbuild from "esbuild";
-import { builtinModules } from "node:module";
 import fs from "node:fs";
 import path from "node:path";
 
 const watch = process.argv.includes("--watch");
 const outdir = ".";
-const external = [
-  "obsidian",
-  "electron",
-  ...builtinModules,
-  ...builtinModules.map((name) => `node:${name}`)
-];
 
 const copyStaticFiles = () => ({
   name: "copy-static-files",
@@ -27,11 +20,12 @@ const ctx = await esbuild.context({
   entryPoints: ["src/main.ts"],
   bundle: true,
   format: "cjs",
-  platform: "node",
+  // Obsidian on phones has no Node.js, so importing its modules has to fail the build.
+  platform: "browser",
   target: "es2020",
   sourcemap: "inline",
   outfile: path.join(outdir, "main.js"),
-  external,
+  external: ["obsidian"],
   loader: {
     ".wasm": "binary"
   },

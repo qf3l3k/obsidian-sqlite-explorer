@@ -698,6 +698,8 @@
   position: relative;
   height: 220px;
   margin: 8px 40px 28px 52px;
+  /* Dragging sideways reads values, dragging up or down still scrolls. */
+  touch-action: pan-y;
 }
 
 .sqlite-chart-gridline {

@@ -1,7 +1,6 @@
-import path from "node:path";
 import initSqlJs, { type Database, type SqlJsStatic, type SqlValue } from "sql.js";
 import wasmBinary from "sql.js/dist/sql-wasm.wasm";
-import { FileSystemAdapter, TFile, normalizePath, Vault } from "obsidian";
+import { normalizePath, type DataAdapter, type TFile, type Vault } from "obsidian";
 import { DEFAULT_LIMIT, SUPPORTED_EXTENSION_SET } from "../constants";
 import { readDatabaseImage } from "./databaseFile";
 import { validateReadOnlySql } from "./sqlValidation";
@@ -59,7 +58,7 @@ export class SqliteDatabaseSession {
 
   constructor(
     private readonly sqlJs: SqlJsStatic,
-    private readonly absolutePath: string,
+    private readonly adapter: DataAdapter,
     readonly vaultPath: string,
     readonly displayName: string,
     initialBytes: Uint8Array
@@ -144,7 +143,7 @@ export class SqliteDatabaseSession {
 
   async refresh(): Promise<void> {
     // Read first, so that a failed read leaves the current session usable.
-    const bytes = await readDatabaseImage(this.absolutePath);
+    const bytes = await readDatabaseImage(this.adapter, this.vaultPath);
     this.close();
     this.database = this.openReadOnly(bytes);
   }
@@ -247,15 +246,16 @@ export class SqliteService {
     this.ensureSupportedExtension(vaultPath);
 
     const normalizedPath = normalizePath(vaultPath);
-    const absolutePath = this.resolveVaultPath(normalizedPath);
-    const bytes = await readDatabaseImage(absolutePath);
+    this.ensureInsideVault(normalizedPath);
+    const { adapter } = this.vault;
+    const bytes = await readDatabaseImage(adapter, normalizedPath);
     const sqlJs = await this.getSqlJs();
 
     return new SqliteDatabaseSession(
       sqlJs,
-      absolutePath,
+      adapter,
       normalizedPath,
-      displayName ?? path.basename(normalizedPath),
+      displayName ?? normalizedPath.slice(normalizedPath.lastIndexOf("/") + 1),
       bytes
     );
   }
@@ -270,22 +270,10 @@ export class SqliteService {
     return this.sqlJsPromise;
   }
 
-  private resolveVaultPath(vaultRelativePath: string): string {
-    const adapter = this.vault.adapter;
-
-    if (!(adapter instanceof FileSystemAdapter)) {
-      throw new Error("This plugin requires the desktop file system adapter.");
-    }
-
-    const basePath = adapter.getBasePath();
-    const resolvedPath = path.resolve(basePath, vaultRelativePath);
-    const relativePath = path.relative(basePath, resolvedPath);
-
-    if (relativePath.startsWith("..") || path.isAbsolute(relativePath)) {
+  private ensureInsideVault(vaultPath: string): void {
+    if (vaultPath.split("/").includes("..")) {
       throw new Error("Database path must stay inside the vault.");
     }
-
-    return resolvedPath;
   }
 
   private ensureSupportedExtension(vaultRelativePath: string): void {

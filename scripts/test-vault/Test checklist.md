@@ -1,0 +1,48 @@
+Build: `{{build}}`
+
+Tick what works, and write down anything that does not. Notes open in reading view, so tap the boxes directly.
+
+**Device and Obsidian version:**
+
+## Plugin
+
+- [ ] The plugin is enabled under **Settings → Community plugins**, without an error
+- [ ] The number below is 16
+
+```sqlite-query
+source: infrastructure/infrastructure.sqlite
+view: value
+sql: |
+  SELECT COUNT(*) FROM servers
+```
+
+## Notes and charts
+
+- [ ] [[Infrastructure]]: every block shows a result
+- [ ] [[Reading log]]: every block shows a result
+- [ ] Tapping the line chart shows values, and they stay after lifting the finger
+- [ ] Dragging sideways on the line chart moves the values and does not open a sidebar
+- [ ] Dragging up or down on the line chart scrolls the note
+- [ ] Wide tables scroll sideways
+- [ ] Tapping a linked server or book opens its note
+- [ ] Changing `disk_warning` in the properties of **Infrastructure** updates the disk chart
+- [ ] **Embed** in one of the server notes replaces the block with a table
+- [ ] Text and buttons are large enough, also in dark mode
+
+## Database browser
+
+- [ ] `infrastructure/infrastructure.sqlite` opens from the file list
+- [ ] Switching tables works
+- [ ] **Schema** and **Query** work, including typing and running a query
+- [ ] Nothing at the bottom is hidden behind the toolbar of Obsidian
+- [ ] **Copy as Markdown** works
+- [ ] **Export CSV** creates a file next to the database
+
+## Large databases
+
+Do this last, because a file that is too large may make Obsidian close. If Obsidian then keeps closing when it starts, delete this test vault.
+
+- [ ] `large/50 MB.sqlite` opens
+- [ ] `large/200 MB.sqlite` opens
+
+**Notes:**
