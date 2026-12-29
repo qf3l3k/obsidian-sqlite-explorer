@@ -2,11 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [0.9.0] - 2026-12-29
 
 ### Added
 
-- The plugin works on mobile. Tap a line chart to read its values.
+- The plugin works on phones and tablets, on both Android and iOS. Tap a line chart to read its values.
 
 ## [0.8.0] - 2026-12-26
 
