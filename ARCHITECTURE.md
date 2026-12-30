@@ -13,7 +13,7 @@ The plugin is organized around a few clear module boundaries:
 - `src/charts/`
   Chart data preparation (`chartData.ts`, no DOM access) and drawing for `bar` and `line` blocks. No chart library is used.
 - `src/state/`
-  Persisted UI state such as the last selected table for a database file.
+  Persisted UI state such as the last selected table for a database file, and saved queries (`SavedQueryStore`).
 - `src/main.ts`
   Plugin wiring, registration, and shared service access.
 

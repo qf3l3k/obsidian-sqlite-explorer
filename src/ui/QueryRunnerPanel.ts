@@ -4,11 +4,13 @@ export interface QueryRunnerPanelOptions {
   onChange: (value: string) => void;
   onRun: () => Promise<void>;
   onReset: () => Promise<void>;
+  onSave: () => void;
+  onShowSaved: () => void;
 }
 
 export function renderQueryRunnerPanel(
   container: HTMLElement,
-  { sql, error, onChange, onRun, onReset }: QueryRunnerPanelOptions
+  { sql, error, onChange, onRun, onReset, onSave, onShowSaved }: QueryRunnerPanelOptions
 ): void {
   const panel = container.createDiv({ cls: "sqlite-query-runner" });
   const header = panel.createDiv({ cls: "sqlite-query-runner-header" });
@@ -55,6 +57,14 @@ export function renderQueryRunnerPanel(
   resetButton.onclick = async () => {
     await onReset();
   };
+
+  const saveButton = actions.createEl("button", { text: "Save", cls: "sqlite-query-save" });
+  saveButton.setAttr("title", "Save this query under a name.");
+  saveButton.onclick = onSave;
+
+  const savedButton = actions.createEl("button", { text: "Saved queries", cls: "sqlite-query-saved" });
+  savedButton.setAttr("title", "Open or manage your saved queries.");
+  savedButton.onclick = onShowSaved;
 
   if (error) {
     panel.createEl("p", {

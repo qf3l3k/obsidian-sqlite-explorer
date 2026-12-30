@@ -37,6 +37,10 @@ sql: |
 - [ ] Sorting by `cpu_percent` shows the highest value of the whole table
 - [ ] Searching for `2026-03-1` finds 160 rows, and the keyboard stays open while typing
 - [ ] **Schema** and **Query** work, including typing and running a query
+- [ ] **Query → Save** stores a query, and saving it again under the same name offers **Replace**
+- [ ] The command **Open saved query** lists it, and **Open** runs it, also when a note is open
+- [ ] **Saved queries** in the plugin settings opens the list, and opening a query closes the settings
+- [ ] Renaming the database in the file list keeps its saved queries working (rename it back afterwards)
 - [ ] Nothing at the bottom is hidden behind the toolbar of Obsidian
 - [ ] **Copy as Markdown** works
 - [ ] **Copy as note block**: pasted into a note, the block shows the same rows

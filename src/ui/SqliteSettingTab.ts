@@ -1,5 +1,6 @@
 import { App, PluginSettingTab, Setting } from "obsidian";
 import type { SqlitePlugin } from "../main";
+import { SavedQueriesModal } from "./SavedQueriesModal";
 
 export class SqliteSettingTab extends PluginSettingTab {
   constructor(app: App, private readonly plugin: SqlitePlugin) {
@@ -41,5 +42,20 @@ export class SqliteSettingTab extends PluginSettingTab {
             await this.plugin.saveSettings();
           })
       );
+
+    new Setting(containerEl)
+      .setName("Saved queries")
+      .setDesc("Open, rename or delete the queries you saved in the database browser.")
+      .addButton((button) =>
+        button.setButtonText("Saved queries").onClick(() => {
+          new SavedQueriesModal(this.plugin, { onOpenQuery: () => this.closeSettings() }).open();
+        })
+      );
+  }
+
+  // The settings would cover the database. Obsidian has no documented way to
+  // close them, so this does nothing if a later version changes it.
+  private closeSettings(): void {
+    (this.app as App & { setting?: { close?: () => void } }).setting?.close?.();
   }
 }

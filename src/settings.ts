@@ -1,3 +1,5 @@
+import type { SavedQuery } from "./state/SavedQueryStore";
+
 export interface SqlitePluginSettings {
   previewLimit: number;
   maxQueryResultRows: number;
@@ -15,4 +17,5 @@ export interface DatabaseViewState {
 export interface SqlitePluginData {
   settings: SqlitePluginSettings;
   databaseViewState: Record<string, DatabaseViewState>;
+  savedQueries: SavedQuery[];
 }

@@ -5,17 +5,21 @@ import { type SqliteDatabaseSession, SqliteService } from "./sqlite/SqliteServic
 import { SessionRegistry } from "./sqlite/SessionRegistry";
 import { SqliteQueryBlockRenderer } from "./blocks/SqliteQueryBlockRenderer";
 import { PersistedStateService } from "./state/PersistedStateService";
+import { readSavedQueries, SavedQueryStore, type SavedQuery } from "./state/SavedQueryStore";
+import { SavedQueriesModal } from "./ui/SavedQueriesModal";
 import { SqliteSettingTab } from "./ui/SqliteSettingTab";
 import { SqliteDatabaseView } from "./ui/SqliteDatabaseView";
 
 export default class SqlitePlugin extends Plugin {
   settings: SqlitePluginSettings = DEFAULT_SETTINGS;
   sessionRegistry!: SessionRegistry;
+  savedQueries!: SavedQueryStore;
   private sqliteService!: SqliteService;
   private stateService!: PersistedStateService;
   private pluginData: SqlitePluginData = {
     settings: DEFAULT_SETTINGS,
-    databaseViewState: {}
+    databaseViewState: {},
+    savedQueries: []
   };
 
   override async onload(): Promise<void> {
@@ -46,10 +50,27 @@ export default class SqlitePlugin extends Plugin {
         return true;
       }
     });
+
+    this.addCommand({
+      id: "open-saved-query",
+      name: "Open saved query",
+      callback: () => {
+        new SavedQueriesModal(this, { databasePath: this.getActiveDatabasePath() }).open();
+      }
+    });
+
+    this.registerEvent(this.app.vault.on("rename", (file, oldPath) => {
+      void this.savedQueries.movePath(oldPath, file.path);
+    }));
   }
 
   override onunload(): void {
     this.sessionRegistry.closeAll();
+  }
+
+  // Without this, data synced from another device would be overwritten by the next save.
+  override async onExternalSettingsChange(): Promise<void> {
+    await this.loadSettings();
   }
 
   async loadSettings(): Promise<void> {
@@ -59,10 +80,12 @@ export default class SqlitePlugin extends Plugin {
         ...DEFAULT_SETTINGS,
         ...(loaded?.settings ?? loaded ?? {})
       },
-      databaseViewState: loaded?.databaseViewState ?? {}
+      databaseViewState: loaded?.databaseViewState ?? {},
+      savedQueries: readSavedQueries(loaded?.savedQueries)
     };
     this.settings = this.pluginData.settings;
     this.stateService = new PersistedStateService(this.pluginData.databaseViewState);
+    this.savedQueries = new SavedQueryStore(this.pluginData.savedQueries, () => this.saveSettings());
   }
 
   async saveSettings(): Promise<void> {
@@ -91,6 +114,39 @@ export default class SqlitePlugin extends Plugin {
     await this.saveSettings();
   }
 
+  /** Opens the database of a saved query in the browser and runs the query. */
+  async openSavedQuery({ name, databasePath, sql }: SavedQuery): Promise<void> {
+    const file = this.app.vault.getFileByPath(databasePath);
+    if (!file) {
+      new Notice(`Database file not found: ${databasePath}`);
+      return;
+    }
+
+    const { workspace } = this.app;
+    const openLeaf = workspace.getLeavesOfType(SQLITE_DATABASE_VIEW_TYPE)
+      .find((leaf) => leaf.getViewState().state?.file === databasePath);
+    const leaf = openLeaf ?? workspace.getLeaf();
+    if (!openLeaf) await this.showDatabase(file, leaf);
+    await workspace.revealLeaf(leaf);
+
+    if (leaf.view instanceof SqliteDatabaseView) await leaf.view.openQuery(sql, name);
+  }
+
+  private getActiveDatabasePath(): string | undefined {
+    const file = this.app.workspace.getActiveFile();
+    return file && this.isSupportedDatabaseFile(file) ? file.path : undefined;
+  }
+
+  private async showDatabase(file: TFile, leaf: WorkspaceLeaf): Promise<void> {
+    await leaf.setViewState({
+      type: SQLITE_DATABASE_VIEW_TYPE,
+      active: true,
+      state: {
+        file: file.path
+      }
+    });
+  }
+
   async openDatabaseFile(file: TFile, leaf?: WorkspaceLeaf): Promise<void> {
     let targetLeaf: WorkspaceLeaf | null = leaf ?? this.app.workspace.getMostRecentLeaf();
 
@@ -102,13 +158,7 @@ export default class SqlitePlugin extends Plugin {
       throw new Error("Could not create a workspace leaf for the database browser.");
     }
 
-    await targetLeaf.setViewState({
-      type: SQLITE_DATABASE_VIEW_TYPE,
-      active: true,
-      state: {
-        file: file.path
-      }
-    });
+    await this.showDatabase(file, targetLeaf);
     await this.app.workspace.revealLeaf(targetLeaf);
     new Notice(`Opened ${file.path} in the database browser.`);
   }
