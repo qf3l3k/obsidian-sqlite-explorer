@@ -12,6 +12,8 @@ An Obsidian plugin for browsing SQLite databases stored in your vault, on deskto
 
 - Opens SQLite database files from the vault file tree in a dedicated browser view
 - Table selector, schema inspector, read-only SQL runner, Markdown copy, and CSV export
+- Row details with every value in full
+- One click turns a table, search or query into a live block for your notes
 - `sqlite-query` fenced code blocks rendered as tables, lists, single values, or bar and line charts
 - Static snapshot embedding — convert a live query block into a Markdown table frozen at a point in time
 - Searching, sorting and paging across whole tables
@@ -71,13 +73,18 @@ Open any `.sqlite`, `.sqlite3`, or `.db` file from the vault file tree. Obsidian
 | Column headers | Sort by a column, across the whole table |
 | ‹ and › | Show the previous or next rows |
 | Copy as Markdown | Copy the rows shown as a Markdown table |
+| Copy as note block | Copy a [`sqlite-query` block](#sqlite-query-blocks) that shows the same rows, ready to paste into a note |
 | Export CSV | Save the whole table, all rows matching the search, or the result of your query as a CSV file next to the database in the vault |
+
+Click a row to see all its values in full. The left and right arrow keys, or the buttons, move to the previous and next row.
+
+A note block contains the query behind the rows you see, including the search, the page and the table's sort order. Clicking a column to sort the result of your own query doesn't change that query, so add `ORDER BY` to it if the order matters.
 
 You can also open a database file via the command palette: **Open current SQLite file in database browser**.
 
 ## sqlite-query Blocks
 
-Embed a live database query in any note using a fenced `sqlite-query` block. Blocks render in reading view and Live Preview, but not in source mode.
+Embed a live database query in any note using a fenced `sqlite-query` block. Write it yourself, or use **Copy as note block** in the database browser. Blocks render in reading view and Live Preview, but not in source mode.
 
 ### Basic syntax
 

@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- **Copy as note block** in the database browser copies a `sqlite-query` block that shows the current table, search or query in a note.
+- Clicking a row in the database browser shows all its values in full.
+
+### Fixed
+
+- Copying or exporting the result of a custom query keeps the order chosen by clicking a column.
+
 ## [1.0.0] - 2026-12-29
 
 ### Added
