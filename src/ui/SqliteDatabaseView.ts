@@ -3,10 +3,12 @@ import { SQLITE_DATABASE_VIEW_TYPE } from "../constants";
 import type { SqlitePlugin } from "../main";
 import type { DatabaseObject, QueryResult, SortOrder, SqliteDatabaseSession } from "../sqlite/SqliteService";
 import type { SqlValue } from "sql.js";
+import { formatSqliteQueryBlock } from "../blocks/formatSqliteQueryBlock";
 import { copyResultAsMarkdownTable, exportResultAsCsv } from "./exportHelpers";
 import { renderSchemaPanel } from "./SchemaPanel";
 import { renderQueryRunnerPanel } from "./QueryRunnerPanel";
 import { renderCell } from "./QueryResultRenderer";
+import { RowDetailsModal } from "./RowDetailsModal";
 
 // Searching reads the whole table, so wait for a pause in typing.
 const SEARCH_DELAY_MS = 300;
@@ -186,7 +188,10 @@ export class SqliteDatabaseView extends FileView {
     // cannot be read. Keep the toolbar usable so another table can be selected.
     let result: QueryResult;
     try {
-      result = this.queryResult ?? this.readPage(session, selectedTable);
+      // Tables are sorted by SQLite, so that sorting covers more than this page.
+      result = this.queryResult
+        ? { ...this.queryResult, rows: this.sortRows(this.queryResult.rows, this.queryResult.columns) }
+        : this.readPage(session, selectedTable);
     } catch (error) {
       resultsEl.createEl("p", {
         text: `Could not read ${selectedTable}: ${this.toMessage(error)}`,
@@ -196,7 +201,7 @@ export class SqliteDatabaseView extends FileView {
     }
 
     this.renderActiveQuery(activeQueryEl, result);
-    const { copyButton, exportButton } = this.renderResultHeader(resultsEl, result);
+    const { copyButton, copyBlockButton, exportButton } = this.renderResultHeader(resultsEl, result);
 
     copyButton.onclick = async () => {
       try {
@@ -207,10 +212,19 @@ export class SqliteDatabaseView extends FileView {
       }
     };
 
+    copyBlockButton.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(formatSqliteQueryBlock(file.path, result.sql));
+        new Notice("Copied. Paste it into a note to show these rows there.");
+      } catch (error) {
+        new Notice(`Copy failed: ${this.toMessage(error)}`);
+      }
+    };
+
     exportButton.onclick = async () => {
       try {
         const { queryResult, sort, search } = this;
-        const exported = queryResult ?? session.readTable(selectedTable, { sort, search });
+        const exported = queryResult ? result : session.readTable(selectedTable, { sort, search });
         const exportedPath = await exportResultAsCsv(
           this.plugin.app,
           file.path,
@@ -358,12 +372,12 @@ export class SqliteDatabaseView extends FileView {
     container.createEl("pre", { text: result.sql, cls: "sqlite-query" });
   }
 
-  // Renders the result header and returns the Copy and Export buttons so their
+  // Renders the result header and returns its buttons so their
   // onclick handlers can be wired once the current result is known.
   private renderResultHeader(
     body: HTMLElement,
     result: QueryResult
-  ): { copyButton: HTMLButtonElement; exportButton: HTMLButtonElement } {
+  ): { copyButton: HTMLButtonElement; copyBlockButton: HTMLButtonElement; exportButton: HTMLButtonElement } {
     const resultHeader = body.createDiv({ cls: "sqlite-result-header" });
 
     // Title reflects what is currently shown — table name or custom query
@@ -390,10 +404,13 @@ export class SqliteDatabaseView extends FileView {
     const copyButton = resultRight.createEl("button", { text: "Copy as Markdown", cls: "sqlite-result-action" });
     copyButton.setAttr("title", "Copy the rows shown here as a Markdown table.");
 
+    const copyBlockButton = resultRight.createEl("button", { text: "Copy as note block", cls: "sqlite-result-action" });
+    copyBlockButton.setAttr("title", "Copy a sqlite-query block that shows these rows in a note and stays up to date.");
+
     const exportButton = resultRight.createEl("button", { text: "Export CSV", cls: "sqlite-result-action" });
     exportButton.setAttr("title", this.queryResult ? "Export these rows to a CSV file in the vault." : "Export the whole table, or all rows matching the search, to a CSV file in the vault.");
 
-    return { copyButton, exportButton };
+    return { copyButton, copyBlockButton, exportButton };
   }
 
   private renderPager(container: HTMLElement, shownRows: number): void {
@@ -465,14 +482,30 @@ export class SqliteDatabaseView extends FileView {
       return;
     }
 
-    // Tables are sorted by SQLite, so that sorting covers more than this page.
-    const rows = this.queryResult ? this.sortRows(result.rows, result.columns) : result.rows;
-    for (const rowValues of rows) {
-      const row = tbody.createEl("tr");
+    for (const [rowIndex, rowValues] of result.rows.entries()) {
+      const row = tbody.createEl("tr", { cls: "sqlite-row", attr: { tabindex: "0" } });
+      row.onclick = () => {
+        // Selecting text in a cell ends with a click as well.
+        if (activeWindow.getSelection()?.isCollapsed === false) return;
+        this.openRowDetails(result, rowIndex, columnTypes);
+      };
+      row.onkeydown = (event) => {
+        if (event.key === "Enter") this.openRowDetails(result, rowIndex, columnTypes);
+      };
       for (const value of rowValues) {
         renderCell(row.createEl("td"), value);
       }
     }
+  }
+
+  private openRowDetails(result: QueryResult, rowIndex: number, columnTypes: Map<string, string>): void {
+    new RowDetailsModal(this.plugin.app, {
+      title: this.queryResult ? "Custom query" : this.selectedTable ?? "Table",
+      result,
+      columnTypes,
+      rowIndex,
+      firstRowNumber: this.queryResult ? 1 : this.pageStart + 1
+    }).open();
   }
 
   private sortRows(rows: SqlValue[][], columns: string[]): SqlValue[][] {

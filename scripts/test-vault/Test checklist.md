@@ -39,6 +39,8 @@ sql: |
 - [ ] **Schema** and **Query** work, including typing and running a query
 - [ ] Nothing at the bottom is hidden behind the toolbar of Obsidian
 - [ ] **Copy as Markdown** works
+- [ ] **Copy as note block**: pasted into a note, the block shows the same rows
+- [ ] Tapping a row opens its details, **Previous** and **Next** work, and the text can be selected
 - [ ] **Export CSV** creates a file next to the database
 
 ## Large databases

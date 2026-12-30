@@ -132,6 +132,18 @@
   }
 }
 
+@media (max-width: 600px) {
+  /* Lets the page numbers sit next to the table name, above the buttons. */
+  .sqlite-result-header .sqlite-result-right {
+    display: contents;
+  }
+
+  .sqlite-results > .sqlite-result-header {
+    justify-content: flex-start;
+    gap: 8px;
+  }
+}
+
 .sqlite-active-query:empty {
   display: none;
 }
@@ -329,6 +341,51 @@
 
 .sqlite-table tbody tr:hover {
   background: color-mix(in srgb, var(--interactive-hover) 14%, transparent);
+}
+
+.sqlite-row {
+  cursor: pointer;
+}
+
+.sqlite-row:focus-visible {
+  outline: 2px solid var(--background-modifier-border-focus);
+  outline-offset: -2px;
+}
+
+/* Row details */
+.sqlite-row-fields {
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.sqlite-row-fields dl {
+  margin: 0;
+}
+
+.sqlite-row-fields dt {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.sqlite-row-type {
+  margin-left: 6px;
+  color: var(--text-faint);
+}
+
+.sqlite-row-fields dd {
+  margin: 2px 0 0;
+  padding-bottom: 10px;
+  overflow-wrap: anywhere;
+  text-align: left;
+  user-select: text;
+  white-space: pre-wrap;
+}
+
+.sqlite-row-nav {
+  display: flex;
+  justify-content: space-between;
+  padding-top: 12px;
+  border-top: 1px solid var(--background-modifier-border);
 }
 
 /* Sortable column headers */
