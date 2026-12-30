@@ -38,6 +38,7 @@ sql: |
 - [ ] Searching for `2026-03-1` finds 160 rows, and the keyboard stays open while typing
 - [ ] **Schema** and **Query** work, including typing and running a query
 - [ ] **Query → Save** stores a query, and saving it again under the same name offers **Replace**
+- [ ] **Save** on a block in [[Infrastructure]] stores its query, or says why it cannot (blocks that use a note property)
 - [ ] The command **Open saved query** lists it, and **Open** runs it, also when a note is open
 - [ ] **Saved queries** in the plugin settings opens the list, and opening a query closes the settings
 - [ ] Renaming the database in the file list keeps its saved queries working (rename it back afterwards)

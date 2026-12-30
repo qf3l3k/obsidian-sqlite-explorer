@@ -85,7 +85,7 @@ You can also open a database file via the command palette: **Open current SQLite
 
 ### Saved queries
 
-Choose **Query**, write a query, then **Save** it under a name. Each saved query belongs to one database, and opening it opens that database and runs the query.
+Choose **Query**, write a query, then **Save** it under a name. **Save** on a `sqlite-query` block in a note does the same for its query. Each saved query belongs to one database, and opening it opens that database and runs the query.
 
 The **Saved queries** window lists them all, with those of the current database first. Open it from:
 
@@ -245,11 +245,12 @@ sql: |
 - To split one column into several series, use one expression per series, such as `SUM(genre = 'Horror') AS horror`.
 - **Show data** below the chart opens the values as a table. **Embed** saves that table, not the chart.
 
-### Refresh and Embed buttons
+### Refresh, Save and Embed buttons
 
-Each rendered block has two action buttons in its header:
+Each rendered block has three action buttons in its header:
 
 - **Refresh** — re-runs the query against the current state of the database file on disk.
+- **Save** — adds the query to your [saved queries](#saved-queries), so you can open it in the database browser. Queries that use [note properties](#using-note-properties) cannot be saved, because they only work in notes.
 - **Embed** — replaces the live `sqlite-query` block with a static Markdown snapshot. The snapshot includes a timestamp and a frozen copy of the result as a Markdown table, making it safe to share or archive without requiring the database file.
 
 ### SQL rules

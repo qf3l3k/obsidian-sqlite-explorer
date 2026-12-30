@@ -11,6 +11,7 @@ import type SqlitePlugin from "../main";
 import type { QueryResult, SqlParameters } from "../sqlite/SqliteService";
 import { validateReadOnlySql } from "../sqlite/sqlValidation";
 import { renderQueryResult } from "../ui/QueryResultRenderer";
+import { openSaveQueryDialog } from "../ui/openSaveQueryDialog";
 import { NoteLinks } from "./noteLinks";
 import { buildNoteParameters } from "./noteParameters";
 import { parseSqliteQueryBlock, type SqliteQueryBlock } from "./sqliteQueryBlockParser";
@@ -89,6 +90,7 @@ export class SqliteQueryBlockRenderer extends MarkdownRenderChild implements Hov
       return;
     }
 
+    this.renderSaveButton(header, block);
     this.renderEmbedButton(header, block, result, this.usedParameters, links);
     const body = this.containerEl.createDiv({ cls: "sqlite-block-body" });
     if (result.truncated) {
@@ -177,6 +179,20 @@ export class SqliteQueryBlockRenderer extends MarkdownRenderChild implements Hov
       await this.render();
     };
     return header;
+  }
+
+  private renderSaveButton(header: HTMLElement, { sql }: SqliteQueryBlock): void {
+    const saveButton = header.createEl("button", { text: "Save", cls: "sqlite-block-save" });
+    saveButton.setAttr("title", "Add this query to your saved queries.");
+    saveButton.onclick = () => {
+      // Saved queries run in the database browser, where no note gives them values.
+      const [parameterName] = validateReadOnlySql(sql).parameterNames;
+      if (parameterName) {
+        new Notice(`This query cannot be saved. It uses :${parameterName}, which only has a value in a note.`);
+        return;
+      }
+      openSaveQueryDialog(this.plugin.app, this.plugin.savedQueries, { databasePath: this.databasePath, sql });
+    };
   }
 
   private renderEmbedButton(
