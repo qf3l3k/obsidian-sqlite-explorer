@@ -648,6 +648,7 @@ input.sqlite-saved-filter {
   white-space: nowrap;
 }
 
+.sqlite-block-save,
 .sqlite-block-embed {
   white-space: nowrap;
 }

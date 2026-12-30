@@ -8,7 +8,7 @@ import { copyResultAsMarkdownTable, exportResultAsCsv } from "./exportHelpers";
 import { renderSchemaPanel } from "./SchemaPanel";
 import { renderQueryRunnerPanel } from "./QueryRunnerPanel";
 import { renderCell } from "./QueryResultRenderer";
-import { QueryNameModal } from "./QueryNameModal";
+import { openSaveQueryDialog } from "./openSaveQueryDialog";
 import { SavedQueriesModal } from "./SavedQueriesModal";
 import { RowDetailsModal } from "./RowDetailsModal";
 
@@ -580,20 +580,14 @@ export class SqliteDatabaseView extends FileView {
       return;
     }
 
-    const { savedQueries } = this.plugin;
-    new QueryNameModal(this.plugin.app, {
-      title: "Save query",
+    openSaveQueryDialog(this.plugin.app, this.plugin.savedQueries, {
+      databasePath,
+      sql,
       initialName: this.savedQueryName,
-      submitLabel: "Save",
-      check: (name) => savedQueries.find(databasePath, name)
-        ? { message: "This replaces the saved query with the same name.", submitLabel: "Replace" }
-        : {},
-      onSubmit: async (name) => {
-        await savedQueries.save(databasePath, name, sql);
-        this.savedQueryName = name.trim();
-        new Notice(`Saved "${name.trim()}".`);
+      onSaved: (name) => {
+        this.savedQueryName = name;
       }
-    }).open();
+    });
   }
 
   private async resetQuery(): Promise<void> {

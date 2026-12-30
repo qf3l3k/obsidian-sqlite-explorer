@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
-- Queries can be saved under a name for each database. Open them from the query runner, the settings, or the command palette with **Open saved query**.
+- Queries can be saved under a name for each database, from the query runner or from a block in a note. Open them from the query runner, the settings, or the command palette with **Open saved query**.
 
 ### Fixed
 

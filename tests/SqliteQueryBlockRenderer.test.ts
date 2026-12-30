@@ -16,6 +16,8 @@ class FakeElement {
 
   addClass(): void {}
 
+  setAttr(): void {}
+
   querySelector(): null {
     return null;
   }
