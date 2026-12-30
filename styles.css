@@ -234,8 +234,43 @@
 
 .sqlite-query-runner-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+
+/* Saved queries */
+.sqlite-name-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sqlite-name-form p {
+  margin: 0;
+}
+
+.sqlite-name-form p:empty {
+  display: none;
+}
+
+.sqlite-name-form button {
+  align-self: flex-end;
+}
+
+input.sqlite-saved-filter {
+  width: 100%;
+  margin-bottom: 12px;
+}
+
+.sqlite-saved-list {
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.sqlite-saved-list .setting-item-info {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .sqlite-query-run {

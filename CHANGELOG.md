@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- Queries can be saved under a name for each database. Open them from the query runner, the settings, or the command palette with **Open saved query**.
+
+### Fixed
+
+- Settings changed by a sync service while Obsidian is open are no longer overwritten.
+
 ## [1.1.0] - 2026-12-30
 
 ### Added

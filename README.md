@@ -13,6 +13,7 @@ An Obsidian plugin for browsing SQLite databases stored in your vault, on deskto
 - Opens SQLite database files from the vault file tree in a dedicated browser view
 - Table selector, schema inspector, read-only SQL runner, Markdown copy, and CSV export
 - Row details with every value in full
+- Saved queries, opened from the browser, the command palette or the settings
 - One click turns a table, search or query into a live block for your notes
 - `sqlite-query` fenced code blocks rendered as tables, lists, single values, or bar and line charts
 - Static snapshot embedding — convert a live query block into a Markdown table frozen at a point in time
@@ -81,6 +82,20 @@ Click a row to see all its values in full. The left and right arrow keys, or the
 A note block contains the query behind the rows you see, including the search, the page and the table's sort order. Clicking a column to sort the result of your own query doesn't change that query, so add `ORDER BY` to it if the order matters.
 
 You can also open a database file via the command palette: **Open current SQLite file in database browser**.
+
+### Saved queries
+
+Choose **Query**, write a query, then **Save** it under a name. Each saved query belongs to one database, and opening it opens that database and runs the query.
+
+The **Saved queries** window lists them all, with those of the current database first. Open it from:
+
+- the **Saved queries** button in the query runner
+- the command palette: **Open saved query**
+- **Settings → SQLite Explorer**
+
+There you can open, rename and delete queries, or copy one as a note block. To change a query, open it, edit the SQL and save it under the same name.
+
+Saved queries follow a database that you move or rename in Obsidian. If its file is missing, they stay in the list but cannot be opened. They are stored with the plugin's settings, so they reach your other devices if you sync those.
 
 ## sqlite-query Blocks
 

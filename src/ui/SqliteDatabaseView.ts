@@ -8,6 +8,8 @@ import { copyResultAsMarkdownTable, exportResultAsCsv } from "./exportHelpers";
 import { renderSchemaPanel } from "./SchemaPanel";
 import { renderQueryRunnerPanel } from "./QueryRunnerPanel";
 import { renderCell } from "./QueryResultRenderer";
+import { QueryNameModal } from "./QueryNameModal";
+import { SavedQueriesModal } from "./SavedQueriesModal";
 import { RowDetailsModal } from "./RowDetailsModal";
 
 // Searching reads the whole table, so wait for a pause in typing.
@@ -19,6 +21,8 @@ export class SqliteDatabaseView extends FileView {
   private isSchemaVisible = false;
   private isQueryRunnerVisible = false;
   private queryText = "";
+  /** Name of the saved query that was opened or saved last. */
+  private savedQueryName = "";
   private queryError: string | null = null;
   private queryResult: QueryResult | null = null;
   private sort: SortOrder | null = null;
@@ -27,6 +31,7 @@ export class SqliteDatabaseView extends FileView {
   private rowCount: number | null = null;
   private search = "";
   private latestLoadId = 0;
+  private loading: Promise<void> = Promise.resolve();
   private activeQueryEl: HTMLElement | null = null;
   private resultsEl: HTMLElement | null = null;
   private readonly renderSearchResults = debounce(() => this.renderResults(), SEARCH_DELAY_MS, true);
@@ -60,7 +65,8 @@ export class SqliteDatabaseView extends FileView {
 
   override async onLoadFile(file: TFile): Promise<void> {
     this.file = file;
-    await this.loadSession(file);
+    this.loading = this.loadSession(file);
+    await this.loading;
   }
 
   override onUnloadFile(): Promise<void> {
@@ -91,6 +97,19 @@ export class SqliteDatabaseView extends FileView {
     } catch (error) {
       this.renderError(error);
     }
+  }
+
+  /** Shows the query runner with a saved query and runs it. */
+  async openQuery(sql: string, name: string): Promise<void> {
+    await this.loading;
+    // The database could not be opened, which the view already says.
+    if (!this.session) return;
+
+    this.selectTable(this.selectedTable);
+    this.queryText = sql;
+    this.savedQueryName = name;
+    this.isQueryRunnerVisible = true;
+    await this.runQuery();
   }
 
   private async loadSession(file: TFile): Promise<void> {
@@ -163,7 +182,9 @@ export class SqliteDatabaseView extends FileView {
         },
         onReset: async () => {
           await this.resetQuery();
-        }
+        },
+        onSave: () => this.saveQuery(file.path),
+        onShowSaved: () => new SavedQueriesModal(this.plugin, { databasePath: file.path }).open()
       });
     }
 
@@ -245,6 +266,7 @@ export class SqliteDatabaseView extends FileView {
   private selectTable(tableName: string | null): void {
     this.selectedTable = tableName;
     this.queryText = tableName ? this.buildDefaultQuery(tableName) : "";
+    this.savedQueryName = "";
     this.queryError = null;
     this.queryResult = null;
     this.sort = null;
@@ -549,6 +571,29 @@ export class SqliteDatabaseView extends FileView {
     }
 
     await this.renderLoadedState();
+  }
+
+  private saveQuery(databasePath: string): void {
+    const sql = this.queryText;
+    if (!sql.trim()) {
+      new Notice("Write a query first.");
+      return;
+    }
+
+    const { savedQueries } = this.plugin;
+    new QueryNameModal(this.plugin.app, {
+      title: "Save query",
+      initialName: this.savedQueryName,
+      submitLabel: "Save",
+      check: (name) => savedQueries.find(databasePath, name)
+        ? { message: "This replaces the saved query with the same name.", submitLabel: "Replace" }
+        : {},
+      onSubmit: async (name) => {
+        await savedQueries.save(databasePath, name, sql);
+        this.savedQueryName = name.trim();
+        new Notice(`Saved "${name.trim()}".`);
+      }
+    }).open();
   }
 
   private async resetQuery(): Promise<void> {
