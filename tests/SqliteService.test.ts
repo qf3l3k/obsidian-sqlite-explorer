@@ -5,8 +5,12 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test, { type TestContext } from "node:test";
 import { FileSystemAdapter, type Vault } from "obsidian";
-import { SqliteService, type SqliteDatabaseSession } from "../src/sqlite/SqliteService";
+import { SqliteService, type DatabaseReader, type SqliteDatabaseSession } from "../src/sqlite/SqliteService";
 import { applyWal } from "../src/sqlite/walOverlay";
+
+const noExternal = (): never => {
+  throw new Error("Not an external database.");
+};
 
 interface Fixture {
   file: string;
@@ -26,7 +30,7 @@ function createFixture(t: TestContext, sql: string): Fixture {
   });
 
   const adapter = new (FileSystemAdapter as unknown as new (basePath: string) => FileSystemAdapter)(folder);
-  const service = new SqliteService({ adapter } as unknown as Vault);
+  const service = new SqliteService({ adapter } as unknown as Vault, noExternal);
   return { file, writer, open: () => service.openDatabasePath("test.db") };
 }
 
@@ -146,8 +150,8 @@ test("does not report truncation when the row count equals the cap", async (t) =
 
 test("SQLite itself rejects writes", async (t) => {
   const session = await createFixture(t, "CREATE TABLE t (a)").open();
-  const { database } = session as unknown as { database: { exec: (sql: string) => void } };
-  assert.throws(() => database.exec("INSERT INTO t VALUES (1)"), /readonly/i);
+  const { reader } = session as unknown as { reader: DatabaseReader };
+  assert.throws(() => reader.read((database) => database.exec("INSERT INTO t VALUES (1)")), /readonly/i);
 });
 
 test("reads uncheckpointed WAL commits and leaves the files untouched", async (t) => {
@@ -194,8 +198,8 @@ test("matches SQLite after growing, shrinking and restarting the WAL", async (t)
   assert.ok(fs.statSync(`${file}-wal`).size > 0);
   const shrunk = await open();
   assert.deepEqual(ids(shrunk), [1, 2, 3]);
-  const { database } = shrunk as unknown as { database: { exec: (sql: string) => { values: unknown[][] }[] } };
-  assert.equal(database.exec("PRAGMA integrity_check")[0].values[0][0], "ok");
+  const { reader } = shrunk as unknown as { reader: DatabaseReader };
+  assert.equal(reader.read((database) => database.exec("PRAGMA integrity_check"))[0].values[0][0], "ok");
 });
 
 test("drops a corrupt WAL transaction but keeps earlier ones", (t) => {
@@ -220,7 +224,7 @@ test("a failed refresh keeps the session usable", async (t) => {
 });
 
 test("rejects paths outside the vault", async () => {
-  const service = new SqliteService({ adapter: {} } as unknown as Vault);
+  const service = new SqliteService({ adapter: {} } as unknown as Vault, noExternal);
   await assert.rejects(service.openDatabasePath("../other.db"), /must stay inside the vault/);
   await assert.rejects(service.openDatabasePath("notes/../../other.db"), /must stay inside the vault/);
 });

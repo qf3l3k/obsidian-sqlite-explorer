@@ -1,6 +1,6 @@
 # SQLite Explorer for Obsidian
 
-An Obsidian plugin for browsing SQLite databases stored in your vault, on desktop and mobile. Open any `.sqlite`, `.sqlite3`, or `.db` file directly in Obsidian and query it with a read-only SQL runner, or embed live query results in your notes using fenced code blocks.
+An Obsidian plugin for browsing SQLite databases stored in your vault, on desktop and mobile. On desktop, it can also read [databases outside the vault](#external-databases-desktop-only). Open any `.sqlite`, `.sqlite3`, or `.db` file directly in Obsidian and query it with a read-only SQL runner, or embed live query results in your notes using fenced code blocks.
 
 <a href="https://buymeacoffee.com/qf3l3k">
   <img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" width="180">
@@ -18,6 +18,7 @@ An Obsidian plugin for browsing SQLite databases stored in your vault, on deskto
 - `sqlite-query` fenced code blocks rendered as tables, lists, single values, or bar and line charts
 - Static snapshot embedding — convert a live query block into a Markdown table frozen at a point in time
 - Searching, sorting and paging across whole tables
+- **Desktop only:** large databases outside the vault, read without loading them into memory
 - Configurable page size and query result limit
 - Per-database memory of the last selected table
 
@@ -97,6 +98,40 @@ There you can open, rename and delete queries, or copy one as a note block. To c
 
 Saved queries follow a database that you move or rename in Obsidian. If its file is missing, they stay in the list but cannot be opened. They are stored with the plugin's settings, so they reach your other devices if you sync those.
 
+## External databases (desktop only)
+
+> [!IMPORTANT]
+> **External databases only work in the desktop version of Obsidian** (Windows, macOS and Linux). Phones and tablets cannot open them: a note that uses one shows a short message there instead of the result. Databases that you need on mobile have to be in your vault.
+
+Use an external database for a file that should not be in your vault, because it is large or belongs to another program.
+
+1. Open **Settings → SQLite Explorer → External databases** and choose **Add database**.
+2. Give it a name, such as `Inventory`, and choose its file. Any file extension works.
+3. Choose **Open**, or run **Open external database** from the command palette.
+
+In notes, refer to it by name instead of a path:
+
+````markdown
+```sqlite-query
+source: external:Inventory
+sql: |
+  SELECT name, amount
+  FROM items
+  ORDER BY amount DESC
+  LIMIT 10
+```
+````
+
+Everything else works as it does for databases in the vault, including saved queries. CSV files are saved at the top level of the vault.
+
+- **Several computers:** the name is stored with the plugin's settings, so it can be synced. The location of the file is only stored on each computer. On another computer, choose the file once with the pencil button in the settings.
+- **Renaming:** saved queries follow the new name, but you have to change it in your notes.
+- **Large files:** only the needed parts of the file are read. Obsidian is frozen while a query runs, so a query is stopped after 10 seconds, which you can change in the settings. Looking up rows through an index is fast at any size. Searching or sorting a whole table has to read all of it, which takes a few seconds per gigabyte.
+- **Row counts:** if counting the rows of a table takes more than a second, the database browser shows **of many** instead of the number.
+- **Databases in use:** other programs can write to the database at the same time. A query that is disturbed by a change is repeated. If the file keeps changing for a second, you are asked to try again. The one exception is a program that uses SQLite's `journal_mode` `MEMORY` or `OFF`, where an unfinished change cannot be noticed. These modes are rare.
+
+The plugin never writes to external databases.
+
 ## sqlite-query Blocks
 
 Embed a live database query in any note using a fenced `sqlite-query` block. Write it yourself, or use **Copy as note block** in the database browser. Blocks render in reading view and Live Preview, but not in source mode.
@@ -117,7 +152,7 @@ sql: |
 
 | Field | Required | Default | Description |
 |-------|----------|---------|-------------|
-| `source` | Yes | — | Path to the database file (see [Path resolution](#path-resolution)) |
+| `source` | Yes | — | Path to the database file (see [Path resolution](#path-resolution)), or `external:` and a name on desktop (see [External databases](#external-databases-desktop-only)) |
 | `sql` | Yes | — | The SQL query to execute (must be a `SELECT` or `WITH … SELECT`) |
 | `view` | No | `table` | Display mode: `table`, `list`, `value`, `bar`, or `line` |
 | `refresh` | No | `manual` | `manual` re-runs the query only when the note is rendered or you click **Refresh**. `auto` also re-runs it when the database file changes (see [Automatic refresh](#automatic-refresh)) |
@@ -182,7 +217,7 @@ sql: |
 
 ### Automatic refresh
 
-With `refresh: auto`, a block re-runs its query when the database file or its `-wal` file changes, at most once per second. The file must be in a folder that Obsidian shows, because Obsidian does not report changes in hidden folders.
+With `refresh: auto`, a block re-runs its query when the database file or its `-wal` file changes, at most once per second. The file must be in a folder that Obsidian shows, because Obsidian does not report changes in hidden folders. [External databases](#external-databases-desktop-only) are checked for changes every two seconds.
 
 ### View modes
 
@@ -275,6 +310,8 @@ Open **Settings → SQLite Explorer** to configure:
 |---------|---------|-------------|
 | Rows per page | 100 | Rows shown at a time when browsing a table in the database view |
 | Max query result rows | 500 | Maximum rows returned by custom queries and `sqlite-query` blocks |
+| External databases | — | Databases outside the vault (desktop only) |
+| Time limit for external databases | 10 | Seconds a query on an external database may take (desktop only) |
 
 The plugin remembers the last selected table for each database file across sessions.
 
@@ -289,7 +326,7 @@ Since `0.6.0`, the sql.js WASM binary is embedded into `main.js` at build time. 
 Databases are read into memory completely, so very large files may not open on a phone. If you use Obsidian Sync, databases only reach your phone when syncing of all other file types is turned on, and Sync limits the size of each file.
 
 **Read-only by design**  
-The database file is read into memory as a `Uint8Array` and opened as an in-memory SQLite database. No changes are ever written back to disk. Row caps (configurable in settings) limit memory use from large result sets.
+A database in the vault is read into memory as a `Uint8Array` and opened as an in-memory SQLite database. [External databases](#external-databases-desktop-only) are read in parts instead. No changes are ever written back to disk. Row caps (configurable in settings) limit memory use from large result sets.
 
 **Architecture**  
 See [ARCHITECTURE.md](./ARCHITECTURE.md) for module boundaries, data flow, and testing scope.

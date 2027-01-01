@@ -48,6 +48,29 @@ sql: |
 - [ ] Tapping a row opens its details, **Previous** and **Next** work, and the text can be selected
 - [ ] **Export CSV** creates a file next to the database
 
+## External databases
+
+On a phone or tablet:
+
+- [ ] The block below says that external databases only work in the desktop version
+- [ ] The plugin settings say the same, without a button to add one
+- [ ] The command palette does not offer **Open external database**
+
+On a computer:
+
+- [ ] **Settings → SQLite Explorer → Add database**: **Browse** fills in the full path of a file outside the vault
+- [ ] With the name `Inventory`, the block below shows the tables of that file
+- [ ] **Open** closes the settings and shows the database, and its tab has the name of the database
+- [ ] The tab is still there after restarting Obsidian
+- [ ] **Query → Save**, then **Open saved query**, works
+- [ ] **Refresh** shows a change made by another program
+
+```sqlite-query
+source: external:Inventory
+sql: |
+  SELECT name, type FROM sqlite_master LIMIT 20
+```
+
 ## Large databases
 
 Do this last, because a file that is too large may make Obsidian close. If Obsidian then keeps closing when it starts, delete this test vault.

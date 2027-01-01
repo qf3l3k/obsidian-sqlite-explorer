@@ -30,7 +30,7 @@ function findBlocks(text: string): string[] {
 /** Runs every block in the text, as if it were a note at the given path in the demo vault. */
 async function checkBlocks(text: string, notePath: string): Promise<void> {
   const adapter = new (FileSystemAdapter as unknown as new (basePath: string) => FileSystemAdapter)(DEMO_VAULT);
-  const service = new SqliteService({ adapter } as unknown as Vault);
+  const service = new SqliteService({ adapter } as unknown as Vault, () => assert.fail());
   const parameters = buildNoteParameters(notePath, readProperties(text));
   const blocks = findBlocks(text);
   assert.ok(blocks.length > 0, "no sqlite-query blocks found");
@@ -59,5 +59,8 @@ test("README examples work with the demo database", async () => {
   const readme = fs.readFileSync("README.md", "utf8");
   const examples = [...readme.matchAll(/^````markdown\n([\s\S]*?)^````$/gm)].map(([, example]) => example);
   assert.equal(findBlocks(readme).length, examples.length);
-  for (const example of examples) await checkBlocks(example, "Example.md");
+  // External databases have no demo file.
+  const vaultExamples = examples.filter((example) => !example.includes("source: external:"));
+  assert.equal(vaultExamples.length, examples.length - 1);
+  for (const example of vaultExamples) await checkBlocks(example, "Example.md");
 });

@@ -9,6 +9,7 @@ import {
 } from "obsidian";
 import type SqlitePlugin from "../main";
 import type { QueryResult, SqlParameters } from "../sqlite/SqliteService";
+import { getExternalName, toExternalPath } from "../sqlite/externalPath";
 import { validateReadOnlySql } from "../sqlite/sqlValidation";
 import { renderQueryResult } from "../ui/QueryResultRenderer";
 import { openSaveQueryDialog } from "../ui/openSaveQueryDialog";
@@ -19,6 +20,8 @@ import { embedSqliteQuerySnapshot } from "./sqliteQueryEmbed";
 
 // Limits how often a busy database can trigger a new render.
 const AUTO_REFRESH_INTERVAL_MS = 1000;
+// Obsidian does not report changes outside the vault, so those files are checked.
+const EXTERNAL_CHECK_INTERVAL_MS = 2000;
 
 export class SqliteQueryBlockRenderer extends MarkdownRenderChild implements HoverParent {
   hoverPopover: HoverPopover | null = null;
@@ -122,6 +125,12 @@ export class SqliteQueryBlockRenderer extends MarkdownRenderChild implements Hov
   }
 
   private registerAutoRefresh(): void {
+    const externalName = getExternalName(this.databasePath);
+    if (externalName !== null) {
+      this.registerExternalAutoRefresh(externalName);
+      return;
+    }
+
     const refresh = debounce(() => void this.render(), AUTO_REFRESH_INTERVAL_MS);
     // In WAL mode, commits change only the -wal file until the next checkpoint.
     const watchedPaths = [this.databasePath, `${this.databasePath}-wal`];
@@ -132,6 +141,20 @@ export class SqliteQueryBlockRenderer extends MarkdownRenderChild implements Hov
     const { vault } = this.plugin.app;
     this.registerEvent(vault.on("modify", onFileEvent));
     this.registerEvent(vault.on("create", onFileEvent));
+  }
+
+  private registerExternalAutoRefresh(name: string): void {
+    let token = this.plugin.getExternalChangeToken(name);
+    this.registerInterval(
+      // registerInterval() clears timers of the main window only.
+      // eslint-disable-next-line obsidianmd/prefer-active-doc
+      window.setInterval(() => {
+        const current = this.plugin.getExternalChangeToken(name);
+        if (current === token) return;
+        token = current;
+        void this.render();
+      }, EXTERNAL_CHECK_INTERVAL_MS)
+    );
   }
 
   private registerPropertyRefresh(): void {
@@ -235,6 +258,12 @@ export class SqliteQueryBlockRenderer extends MarkdownRenderChild implements Hov
   }
 
   private resolveSource(source: string): string {
+    const externalName = getExternalName(source);
+    if (externalName !== null) {
+      // Uses the same spelling everywhere, because saved queries are found by it.
+      return toExternalPath(this.plugin.externalDatabases.find(externalName)?.name ?? externalName);
+    }
+
     if (source.startsWith("/")) {
       return resolveDotSegments(normalizePath(source.slice(1)));
     }

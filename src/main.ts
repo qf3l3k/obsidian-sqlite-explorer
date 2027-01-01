@@ -1,35 +1,57 @@
 import { Notice, Plugin, TFile, WorkspaceLeaf } from "obsidian";
-import { SQLITE_DATABASE_VIEW_TYPE, SUPPORTED_EXTENSION_SET, SUPPORTED_EXTENSIONS } from "./constants";
+import {
+  EXTERNAL_DATABASE_VIEW_TYPE,
+  SQLITE_DATABASE_VIEW_TYPE,
+  SUPPORTED_EXTENSION_SET,
+  SUPPORTED_EXTENSIONS
+} from "./constants";
 import { DEFAULT_SETTINGS, type SqlitePluginData, type SqlitePluginSettings } from "./settings";
+import { getDesktopFileSystem } from "./sqlite/desktopFileSystem";
+import { getChangeToken } from "./sqlite/ExternalDatabaseReader";
+import { getExternalName, toExternalPath } from "./sqlite/externalPath";
 import { type SqliteDatabaseSession, SqliteService } from "./sqlite/SqliteService";
 import { SessionRegistry } from "./sqlite/SessionRegistry";
 import { SqliteQueryBlockRenderer } from "./blocks/SqliteQueryBlockRenderer";
+import { ExternalDatabaseStore, readExternalDatabases, type ExternalDatabaseEntry } from "./state/ExternalDatabaseStore";
 import { PersistedStateService } from "./state/PersistedStateService";
 import { readSavedQueries, SavedQueryStore, type SavedQuery } from "./state/SavedQueryStore";
+import { ExternalDatabaseSuggestModal } from "./ui/ExternalDatabaseSuggestModal";
+import { ExternalDatabaseView } from "./ui/ExternalDatabaseView";
 import { SavedQueriesModal } from "./ui/SavedQueriesModal";
 import { SqliteSettingTab } from "./ui/SqliteSettingTab";
 import { SqliteDatabaseView } from "./ui/SqliteDatabaseView";
+
+const LOCATIONS_STORAGE_KEY = "sqlite-explorer-external-databases";
 
 export default class SqlitePlugin extends Plugin {
   settings: SqlitePluginSettings = DEFAULT_SETTINGS;
   sessionRegistry!: SessionRegistry;
   savedQueries!: SavedQueryStore;
+  externalDatabases!: ExternalDatabaseStore;
   private sqliteService!: SqliteService;
   private stateService!: PersistedStateService;
   private pluginData: SqlitePluginData = {
     settings: DEFAULT_SETTINGS,
     databaseViewState: {},
-    savedQueries: []
+    savedQueries: [],
+    externalDatabases: []
   };
 
   override async onload(): Promise<void> {
     await this.loadSettings();
 
-    this.sqliteService = new SqliteService(this.app.vault);
+    this.sqliteService = new SqliteService(this.app.vault, (name) => ({
+      ...this.externalDatabases.locate(name),
+      getTimeLimitMs: () => this.settings.externalTimeLimit * 1000
+    }));
     this.sessionRegistry = new SessionRegistry(this.sqliteService);
     this.registerView(
       SQLITE_DATABASE_VIEW_TYPE,
       (leaf) => new SqliteDatabaseView(leaf, this)
+    );
+    this.registerView(
+      EXTERNAL_DATABASE_VIEW_TYPE,
+      (leaf) => new ExternalDatabaseView(leaf, this)
     );
     this.registerExtensions([...SUPPORTED_EXTENSIONS], SQLITE_DATABASE_VIEW_TYPE);
 
@@ -47,6 +69,16 @@ export default class SqlitePlugin extends Plugin {
         if (!file || !this.isSupportedDatabaseFile(file)) return false;
 
         if (!isChecking) void this.openDatabaseFile(file);
+        return true;
+      }
+    });
+
+    this.addCommand({
+      id: "open-external-database",
+      name: "Open external database",
+      checkCallback: (isChecking) => {
+        if (!this.externalDatabases.fileSystem) return false;
+        if (!isChecking) new ExternalDatabaseSuggestModal(this).open();
         return true;
       }
     });
@@ -81,11 +113,21 @@ export default class SqlitePlugin extends Plugin {
         ...(loaded?.settings ?? loaded ?? {})
       },
       databaseViewState: loaded?.databaseViewState ?? {},
-      savedQueries: readSavedQueries(loaded?.savedQueries)
+      savedQueries: readSavedQueries(loaded?.savedQueries),
+      externalDatabases: readExternalDatabases(loaded?.externalDatabases)
     };
     this.settings = this.pluginData.settings;
     this.stateService = new PersistedStateService(this.pluginData.databaseViewState);
     this.savedQueries = new SavedQueryStore(this.pluginData.savedQueries, () => this.saveSettings());
+    this.externalDatabases = new ExternalDatabaseStore(
+      this.pluginData.externalDatabases,
+      () => this.saveSettings(),
+      {
+        load: () => this.app.loadLocalStorage(LOCATIONS_STORAGE_KEY) as unknown,
+        save: (locations) => this.app.saveLocalStorage(LOCATIONS_STORAGE_KEY, locations)
+      },
+      getDesktopFileSystem()
+    );
   }
 
   async saveSettings(): Promise<void> {
@@ -101,8 +143,36 @@ export default class SqlitePlugin extends Plugin {
     return this.isSupportedDatabaseExtension(file.extension);
   }
 
-  async openSessionForFile(file: TFile): Promise<SqliteDatabaseSession> {
-    return this.sqliteService.openDatabaseFile(file);
+  async openSession(databasePath: string): Promise<SqliteDatabaseSession> {
+    return this.sqliteService.openDatabasePath(databasePath);
+  }
+
+  /** Whether a database can be opened on this device. */
+  isDatabaseAvailable(databasePath: string): boolean {
+    const externalName = getExternalName(databasePath);
+    return externalName === null
+      ? this.app.vault.getFileByPath(databasePath) !== null
+      : this.externalDatabases.isAvailable(externalName);
+  }
+
+  /** Describes the state of an external database file, to notice when it changes. */
+  getExternalChangeToken(name: string): string {
+    if (!this.externalDatabases.isAvailable(name)) return "";
+    const { fileSystem, path } = this.externalDatabases.locate(name);
+    return getChangeToken(fileSystem, path);
+  }
+
+  /** Changes an external database. Its saved queries follow a new name. */
+  async updateExternalDatabase(entry: ExternalDatabaseEntry, name: string, location: string): Promise<void> {
+    const oldPath = toExternalPath(entry.name);
+    await this.externalDatabases.update(entry, name, location);
+    const newPath = toExternalPath(name.trim());
+    if (newPath !== oldPath) await this.savedQueries.movePath(oldPath, newPath);
+
+    for (const leaf of this.app.workspace.getLeavesOfType(EXTERNAL_DATABASE_VIEW_TYPE)) {
+      const openName = leaf.getViewState().state?.database;
+      if (typeof openName === "string" && toExternalPath(openName) === oldPath) await this.showDatabase(newPath, leaf);
+    }
   }
 
   getLastSelectedTable(databasePath: string): string | null {
@@ -116,35 +186,47 @@ export default class SqlitePlugin extends Plugin {
 
   /** Opens the database of a saved query in the browser and runs the query. */
   async openSavedQuery({ name, databasePath, sql }: SavedQuery): Promise<void> {
-    const file = this.app.vault.getFileByPath(databasePath);
-    if (!file) {
+    const leaf = await this.openDatabase(databasePath);
+    const view = leaf?.view;
+    if (view instanceof SqliteDatabaseView || view instanceof ExternalDatabaseView) {
+      await view.browser.openQuery(sql, name);
+    }
+  }
+
+  /** Shows a database, in its own tab if it is already open there. */
+  async openDatabase(databasePath: string): Promise<WorkspaceLeaf | null> {
+    const externalName = getExternalName(databasePath);
+    if (externalName === null && !this.app.vault.getFileByPath(databasePath)) {
       new Notice(`Database file not found: ${databasePath}`);
-      return;
+      return null;
     }
 
     const { workspace } = this.app;
-    const openLeaf = workspace.getLeavesOfType(SQLITE_DATABASE_VIEW_TYPE)
-      .find((leaf) => leaf.getViewState().state?.file === databasePath);
+    const openLeaf = externalName === null
+      ? workspace.getLeavesOfType(SQLITE_DATABASE_VIEW_TYPE)
+        .find((leaf) => leaf.getViewState().state?.file === databasePath)
+      : workspace.getLeavesOfType(EXTERNAL_DATABASE_VIEW_TYPE)
+        .find((leaf) => leaf.getViewState().state?.database === externalName);
     const leaf = openLeaf ?? workspace.getLeaf();
-    if (!openLeaf) await this.showDatabase(file, leaf);
+    if (!openLeaf) await this.showDatabase(databasePath, leaf);
     await workspace.revealLeaf(leaf);
-
-    if (leaf.view instanceof SqliteDatabaseView) await leaf.view.openQuery(sql, name);
+    return leaf;
   }
 
   private getActiveDatabasePath(): string | undefined {
+    const externalView = this.app.workspace.getActiveViewOfType(ExternalDatabaseView);
+    if (externalView) return toExternalPath(externalView.databaseName);
     const file = this.app.workspace.getActiveFile();
     return file && this.isSupportedDatabaseFile(file) ? file.path : undefined;
   }
 
-  private async showDatabase(file: TFile, leaf: WorkspaceLeaf): Promise<void> {
-    await leaf.setViewState({
-      type: SQLITE_DATABASE_VIEW_TYPE,
-      active: true,
-      state: {
-        file: file.path
-      }
-    });
+  private async showDatabase(databasePath: string, leaf: WorkspaceLeaf): Promise<void> {
+    const externalName = getExternalName(databasePath);
+    await leaf.setViewState(
+      externalName === null
+        ? { type: SQLITE_DATABASE_VIEW_TYPE, active: true, state: { file: databasePath } }
+        : { type: EXTERNAL_DATABASE_VIEW_TYPE, active: true, state: { database: externalName } }
+    );
   }
 
   async openDatabaseFile(file: TFile, leaf?: WorkspaceLeaf): Promise<void> {
@@ -158,7 +240,7 @@ export default class SqlitePlugin extends Plugin {
       throw new Error("Could not create a workspace leaf for the database browser.");
     }
 
-    await this.showDatabase(file, targetLeaf);
+    await this.showDatabase(file.path, targetLeaf);
     await this.app.workspace.revealLeaf(targetLeaf);
     new Notice(`Opened ${file.path} in the database browser.`);
   }

@@ -34,3 +34,8 @@ test("backticks in the query cannot end the block", () => {
   assert.ok(block.endsWith("\n````\n"));
   assert.equal(readBack(block).sql, "SELECT '\n```\n' FROM `t`");
 });
+
+test("refers to external databases by name", () => {
+  const { source } = parseSqliteQueryBlock(formatSqliteQueryBlock("external:Inventory", "SELECT 1").replace(/^.*\n|```\n$/g, ""));
+  assert.equal(source, "external:Inventory");
+});
