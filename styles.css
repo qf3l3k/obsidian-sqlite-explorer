@@ -997,3 +997,12 @@ input.sqlite-saved-filter {
   font-size: var(--font-ui-smaller);
   cursor: pointer;
 }
+
+.sqlite-file-chooser {
+  display: none;
+}
+
+.sqlite-file-setting .setting-item-control input[type="text"] {
+  flex: 1;
+  min-width: 0;
+}

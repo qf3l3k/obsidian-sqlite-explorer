@@ -40,6 +40,8 @@ export class Notice {}
 
 export class Modal {}
 
+export const Platform = { isDesktopApp: true, isMobile: false };
+
 export const Keymap = {
   isModEvent: (event: { ctrlKey?: boolean }): boolean => event.ctrlKey ?? false
 };

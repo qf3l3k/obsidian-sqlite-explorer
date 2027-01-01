@@ -83,7 +83,7 @@ export class SavedQueriesModal extends Modal {
 
     new Setting(this.listEl)
       .setName(name)
-      .setDesc(`${databasePath}${isAvailable ? "" : " (database not found)"} · ${created}`)
+      .setDesc(`${databasePath}${isAvailable ? "" : " (not available here)"} · ${created}`)
       .addExtraButton((button) => button.setIcon("pencil").setTooltip("Rename").onClick(() => this.rename(query)))
       .addExtraButton((button) =>
         button.setIcon("copy").setTooltip("Copy as note block").onClick(async () => {
@@ -102,7 +102,7 @@ export class SavedQueriesModal extends Modal {
   }
 
   private isAvailable({ databasePath }: SavedQuery): boolean {
-    return this.app.vault.getFileByPath(databasePath) !== null;
+    return this.plugin.isDatabaseAvailable(databasePath);
   }
 
   private async openQuery(query: SavedQuery): Promise<void> {

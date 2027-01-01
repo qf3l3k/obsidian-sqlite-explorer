@@ -1,8 +1,10 @@
 import initSqlJs, { type Database, type SqlJsStatic, type SqlValue } from "sql.js";
 import wasmBinary from "sql.js/dist/sql-wasm.wasm";
-import { normalizePath, type DataAdapter, type TFile, type Vault } from "obsidian";
+import { normalizePath, type DataAdapter, type Vault } from "obsidian";
 import { SUPPORTED_EXTENSION_SET } from "../constants";
 import { readDatabaseImage } from "./databaseFile";
+import { ExternalDatabaseReader, QueryTimeoutError, type ExternalDatabaseFile } from "./ExternalDatabaseReader";
+import { getExternalName } from "./externalPath";
 import { validateReadOnlySql } from "./sqlValidation";
 
 export type SqlParameterValue = string | number | null;
@@ -60,18 +62,60 @@ function simplifyInteger(value: SqlValue): SqlValue {
   return Number.isSafeInteger(asNumber) ? asNumber : value;
 }
 
-export class SqliteDatabaseSession {
+// Keeps counting the rows of a huge external table from delaying its first page.
+const COUNT_TIME_LIMIT_MS = 1000;
+
+/** Gives access to an open database, however its file is read. */
+export interface DatabaseReader {
+  /**
+   * Runs an action that only reads. It may run more than once.
+   *
+   * @param timeLimitMs - Stops earlier than usual, if this kind of database has a time limit
+   */
+  read<T>(action: (database: Database) => T, timeLimitMs?: number): T;
+  refresh(): Promise<void>;
+  close(): void;
+}
+
+/** Reads a copy of a vault database that is completely in memory. */
+class VaultDatabaseReader implements DatabaseReader {
   private database: Database | null;
 
   constructor(
     private readonly sqlJs: SqlJsStatic,
     private readonly adapter: DataAdapter,
-    readonly vaultPath: string,
-    readonly displayName: string,
+    private readonly vaultPath: string,
     initialBytes: Uint8Array
   ) {
     this.database = this.openReadOnly(initialBytes);
   }
+
+  read<T>(action: (database: Database) => T): T {
+    if (!this.database) throw new Error("No database is open.");
+    return action(this.database);
+  }
+
+  async refresh(): Promise<void> {
+    // Read first, so that a failed read leaves the current session usable.
+    const bytes = await readDatabaseImage(this.adapter, this.vaultPath);
+    this.close();
+    this.database = this.openReadOnly(bytes);
+  }
+
+  close(): void {
+    this.database?.close();
+    this.database = null;
+  }
+
+  private openReadOnly(bytes: Uint8Array): Database {
+    const database = new this.sqlJs.Database(bytes);
+    database.exec("PRAGMA query_only = ON");
+    return database;
+  }
+}
+
+export class SqliteDatabaseSession {
+  constructor(private readonly reader: DatabaseReader) {}
 
   /** Lists user tables, followed by views, each sorted by name. */
   listTablesAndViews(): DatabaseObject[] {
@@ -89,12 +133,19 @@ export class SqliteDatabaseSession {
     }));
   }
 
-  /** Counts the rows of a table or view, or only those containing the search text. */
-  countRows(tableName: string, search = ""): number {
-    const { rows } = this.readRows(
-      `SELECT COUNT(*) FROM ${this.quoteIdentifier(tableName)}${this.buildSearchClause(tableName, search)}`
-    );
-    return Number(rows[0][0]);
+  /**
+   * Counts the rows of a table or view, or only those containing the search text.
+   *
+   * @returns The number of rows, or null if counting them takes too long
+   */
+  countRows(tableName: string, search = ""): number | null {
+    const sql = `SELECT COUNT(*) FROM ${this.quoteIdentifier(tableName)}${this.buildSearchClause(tableName, search)}`;
+    try {
+      return Number(this.readRows(sql, { timeLimitMs: COUNT_TIME_LIMIT_MS }).rows[0][0]);
+    } catch (error) {
+      if (error instanceof QueryTimeoutError) return null;
+      throw error;
+    }
   }
 
   /** Reads part of a table or view. Sorting applies to the whole table, not only to that part. */
@@ -110,12 +161,10 @@ export class SqliteDatabaseSession {
   }
 
   inspectTableSchema(tableName: string): TableSchema {
-    const database = this.getDatabase();
-
     const sql = `PRAGMA table_info(${this.quoteIdentifier(tableName)})`;
 
     try {
-      const result = database.exec(sql)[0];
+      const result = this.reader.read((database) => database.exec(sql))[0];
       if (!result) {
         return {
           tableName,
@@ -154,25 +203,15 @@ export class SqliteDatabaseSession {
 
     const bindings = this.resolveBindings(parameterNames, parameters);
 
-    return { ...this.readRows(normalizedSql, safeMaxRows, bindings), sql: normalizedSql };
+    return { ...this.readRows(normalizedSql, { maxRows: safeMaxRows, bindings }), sql: normalizedSql };
   }
 
   async refresh(): Promise<void> {
-    // Read first, so that a failed read leaves the current session usable.
-    const bytes = await readDatabaseImage(this.adapter, this.vaultPath);
-    this.close();
-    this.database = this.openReadOnly(bytes);
+    await this.reader.refresh();
   }
 
   close(): void {
-    this.database?.close();
-    this.database = null;
-  }
-
-  private openReadOnly(bytes: Uint8Array): Database {
-    const database = new this.sqlJs.Database(bytes);
-    database.exec("PRAGMA query_only = ON");
-    return database;
+    this.reader.close();
   }
 
   // SQLite treats parameters without a value as NULL, which would silently
@@ -195,27 +234,29 @@ export class SqliteDatabaseSession {
 
   // Steps through the statement instead of adding a LIMIT to the SQL, so the
   // cap holds for any query and columns are known even without rows.
-  private readRows(
-    sql: string,
-    maxRows = Number.POSITIVE_INFINITY,
-    bindings: Record<string, SqlParameterValue> = {}
-  ): Pick<QueryResult, "columns" | "rows" | "truncated"> {
-    const statement = this.getDatabase().prepare(sql);
+  private readRows(sql: string, { maxRows = Number.POSITIVE_INFINITY, bindings = {}, timeLimitMs }: {
+    maxRows?: number;
+    bindings?: Record<string, SqlParameterValue>;
+    timeLimitMs?: number;
+  } = {}): Pick<QueryResult, "columns" | "rows" | "truncated"> {
+    return this.reader.read((database) => {
+      const statement = database.prepare(sql);
 
-    try {
-      statement.bind(bindings);
-      const columns = statement.getColumnNames();
-      const rows: SqlValue[][] = [];
-      while (statement.step()) {
-        if (rows.length >= maxRows) {
-          return { columns, rows, truncated: true };
+      try {
+        statement.bind(bindings);
+        const columns = statement.getColumnNames();
+        const rows: SqlValue[][] = [];
+        while (statement.step()) {
+          if (rows.length >= maxRows) {
+            return { columns, rows, truncated: true };
+          }
+          rows.push(statement.get(null, { useBigInt: true }).map(simplifyInteger));
         }
-        rows.push(statement.get(null, { useBigInt: true }).map(simplifyInteger));
+        return { columns, rows, truncated: false };
+      } finally {
+        statement.free();
       }
-      return { columns, rows, truncated: false };
-    } finally {
-      statement.free();
-    }
+    }, timeLimitMs);
   }
 
   // The text is part of the SQL instead of a parameter, because the browser shows
@@ -266,40 +307,36 @@ export class SqliteDatabaseSession {
       defaultValue: typeof defaultValue === "string" || typeof defaultValue === "number" ? `${defaultValue}` : null
     };
   }
-
-  private getDatabase(): Database {
-    if (!this.database) {
-      throw new Error("No database is open.");
-    }
-
-    return this.database;
-  }
 }
 
 export class SqliteService {
   private sqlJsPromise: Promise<SqlJsStatic> | null = null;
 
-  constructor(private readonly vault: Vault) {}
+  /**
+   * @param vault - Vault with the databases that are opened by path
+   * @param locateExternal - Finds the file of an external database, or throws an error saying why it cannot be used
+   */
+  constructor(
+    private readonly vault: Vault,
+    private readonly locateExternal: (name: string) => ExternalDatabaseFile
+  ) {}
 
-  async openDatabaseFile(file: TFile): Promise<SqliteDatabaseSession> {
-    return await this.openDatabasePath(file.path, file.name);
-  }
+  /** Opens a database by its vault path, or by `external:<name>`. */
+  async openDatabasePath(databasePath: string): Promise<SqliteDatabaseSession> {
+    const externalName = getExternalName(databasePath);
+    if (externalName !== null) {
+      const file = this.locateExternal(externalName);
+      return new SqliteDatabaseSession(new ExternalDatabaseReader(await this.getSqlJs(), file));
+    }
 
-  async openDatabasePath(vaultPath: string, displayName?: string): Promise<SqliteDatabaseSession> {
-    this.ensureSupportedExtension(vaultPath);
+    this.ensureSupportedExtension(databasePath);
 
-    const normalizedPath = normalizePath(vaultPath);
+    const normalizedPath = normalizePath(databasePath);
     this.ensureInsideVault(normalizedPath);
     const { adapter } = this.vault;
     const bytes = await readDatabaseImage(adapter, normalizedPath);
-    const sqlJs = await this.getSqlJs();
-
     return new SqliteDatabaseSession(
-      sqlJs,
-      adapter,
-      normalizedPath,
-      displayName ?? normalizedPath.slice(normalizedPath.lastIndexOf("/") + 1),
-      bytes
+      new VaultDatabaseReader(await this.getSqlJs(), adapter, normalizedPath, bytes)
     );
   }
 

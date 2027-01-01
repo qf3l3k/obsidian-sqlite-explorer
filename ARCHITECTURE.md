@@ -13,7 +13,7 @@ The plugin is organized around a few clear module boundaries:
 - `src/charts/`
   Chart data preparation (`chartData.ts`, no DOM access) and drawing for `bar` and `line` blocks. No chart library is used.
 - `src/state/`
-  Persisted UI state such as the last selected table for a database file, and saved queries (`SavedQueryStore`).
+  Persisted UI state such as the last selected table for a database file, saved queries (`SavedQueryStore`) and external databases (`ExternalDatabaseStore`). The locations of external files are kept in the local storage of each computer, not in the synced plugin data.
 - `src/main.ts`
   Plugin wiring, registration, and shared service access.
 
@@ -28,7 +28,9 @@ The plugin is organized around a few clear module boundaries:
 - `SqliteDatabaseSession` is the source of truth for query execution.
 - `validateReadOnlySql` is the single place for SQL rules shown to users. Sessions also set `PRAGMA query_only`, so SQLite itself rejects writes.
 - The plugin also runs on mobile, which has no Node.js. Files are read through the vault adapter, and the build and lint fail if `src/` imports a Node module. Avoid Node globals such as `Buffer` too, and regular expression lookbehind, which iOS before 16.4 cannot parse.
-- `readDatabaseImage` is the only way database files are read. It merges the `-wal` file in memory and never writes to disk.
+- `readDatabaseImage` is the only way database files in the vault are read. It merges the `-wal` file in memory and never writes to disk.
+- `ExternalDatabaseReader` is the only way files outside the vault are read, on desktop only. It gives sql.js an object that reads parts of the file on demand, and repeats a query if another program changed what it relied on. Its file functions come from `getDesktopFileSystem`, the only place that uses Node, which returns `null` on mobile.
+- A database is identified by its vault path or by `external:<name>`. Only `externalPath.ts` knows this format.
 - UI modules call shared SQLite/session methods instead of implementing their own SQL behavior.
 - Reading-view `sqlite-query` blocks and the database browser share the same query safety rules and result limits.
 
@@ -36,7 +38,7 @@ The plugin is organized around a few clear module boundaries:
 
 ### Database browser view
 
-1. `SqliteDatabaseView` asks the plugin for a session for the current file.
+1. `SqliteDatabaseView` (files in the vault) or `ExternalDatabaseView` tells its `DatabaseBrowser` which database to show, which asks the plugin for a session.
 2. The session lists tables, previews rows, inspects schema, and runs validated queries.
 3. UI state such as the last selected table is persisted via `PersistedStateService`.
 
@@ -57,6 +59,7 @@ The current tests focus on the most critical pure logic:
 - SQL validator rules
 - `sqlite-query` block parser behavior
 - Database sessions and WAL merging, against real SQLite files
+- External databases that are changed during a query, in every journal mode
 - Every query in the README and the demo notes, against the databases in `docs/demo`
 
 These tests live under `tests/` and run through Node's built-in test runner. `scripts/run-tests.mjs` bundles them first, replacing `obsidian` with a stub. They need Node 24 for `node:sqlite`.

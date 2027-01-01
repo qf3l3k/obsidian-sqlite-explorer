@@ -1,4 +1,5 @@
 import { normalizePath, type App } from "obsidian";
+import { getExternalName } from "../sqlite/externalPath";
 import type { QueryResult } from "../sqlite/SqliteService";
 import type { SqlValue } from "sql.js";
 
@@ -48,7 +49,9 @@ function toCsv(result: QueryResult): string {
 }
 
 function buildExportFileName(databasePath: string, label: string): string {
-  const dbName = databasePath.split("/").pop()?.replace(/\.[^.]+$/, "") ?? "sqlite";
+  // Names of external databases may contain characters that files cannot have.
+  const dbName = getExternalName(databasePath)?.replace(/[:*?"<>|#^[\]]/g, "-")
+    ?? databasePath.split("/").pop()?.replace(/\.[^.]+$/, "") ?? "sqlite";
   const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
   const safeLabel = label.replace(/[^a-z0-9_-]+/gi, "-").replace(/-+/g, "-").replace(/^-|-$/g, "") || "result";
   return `${dbName}-${safeLabel}-${timestamp}.csv`;

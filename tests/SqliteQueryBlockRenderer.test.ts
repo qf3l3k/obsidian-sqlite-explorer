@@ -65,6 +65,7 @@ function renderBlock(fields: string, frontmatter: Record<string, unknown> = {}) 
       metadataCache: { on, getFileCache: () => ({ frontmatter: state.frontmatter }) }
     },
     settings: { maxQueryResultRows: 10 },
+    externalDatabases: { find: (name: string) => (name.toLowerCase() === "inventory" ? { name: "Inventory" } : null) },
     sessionRegistry: {
       acquire: async () => {
         state.openSessions += 1;
@@ -152,4 +153,11 @@ test("does not render after unloading and still releases the session", async () 
 
 test("shows parse errors", () => {
   assert.match(renderBlock("source: /x.db").element.allText(), /requires a sql field/);
+});
+
+test("uses the stored spelling of an external database", async () => {
+  const { element } = renderBlock("source: external: inventory\nsql: SELECT 1");
+  await setImmediate();
+  assert.match(element.allText(), /external:Inventory/);
+  assert.doesNotMatch(element.allText(), /Notes/);
 });
