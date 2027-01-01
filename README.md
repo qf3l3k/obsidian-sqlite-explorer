@@ -13,7 +13,7 @@ An Obsidian plugin for browsing SQLite databases stored in your vault, on deskto
 - Opens SQLite database files from the vault file tree in a dedicated browser view
 - Table selector, schema inspector, read-only SQL runner, Markdown copy, and CSV export
 - Row details with every value in full
-- Saved queries, opened from the browser, the command palette or the settings
+- Saved queries, opened from the browser, the command palette or the settings, or used by name in notes
 - One click turns a table, search or query into a live block for your notes
 - `sqlite-query` fenced code blocks rendered as tables, lists, single values, or bar and line charts
 - Static snapshot embedding — convert a live query block into a Markdown table frozen at a point in time
@@ -88,6 +88,8 @@ You can also open a database file via the command palette: **Open current SQLite
 
 Choose **Query**, write a query, then **Save** it under a name. **Save** on a `sqlite-query` block in a note does the same for its query. Each saved query belongs to one database, and opening it opens that database and runs the query.
 
+Queries can contain `:name` parameters, such as `WHERE environment = :environment`. The query runner shows a field for each of them, and a saved query waits until you have filled them in. In a note, the values come from the [note's properties](#using-note-properties) instead.
+
 The **Saved queries** window lists them all, with those of the current database first. Open it from:
 
 - the **Saved queries** button in the query runner
@@ -96,7 +98,18 @@ The **Saved queries** window lists them all, with those of the current database 
 
 There you can open, rename and delete queries, or copy one as a note block. To change a query, open it, edit the SQL and save it under the same name.
 
-Saved queries follow a database that you move or rename in Obsidian. If its file is missing, they stay in the list but cannot be opened. They are stored with the plugin's settings, so they reach your other devices if you sync those.
+To use a saved query in a note, write its name instead of the SQL:
+
+````markdown
+```sqlite-query
+source: /reading-log/reading.sqlite
+query: Finished books
+```
+````
+
+When you change the saved query, every note that uses it changes too. After renaming it, use the new name in your notes. If there is no query with that name, the block says so.
+
+Saved queries follow a database that you move or rename in Obsidian. If its file is missing, they stay in the list but cannot be opened. They are stored with the plugin's settings, so they reach your other devices if you sync those. Without that, notes on those devices cannot find them.
 
 ## External databases (desktop only)
 
@@ -157,7 +170,8 @@ sql: |
 | Field | Required | Default | Description |
 |-------|----------|---------|-------------|
 | `source` | Yes | — | Path to the database file (see [Path resolution](#path-resolution)), or `external:` and a name on desktop (see [External databases](#external-databases-desktop-only)) |
-| `sql` | Yes | — | The SQL query to execute (must be a `SELECT` or `WITH … SELECT`) |
+| `sql` | Yes, or `query` | — | The SQL query to execute (must be a `SELECT` or `WITH … SELECT`) |
+| `query` | Yes, or `sql` | — | Name of a [saved query](#saved-queries) of this database to run |
 | `view` | No | `table` | Display mode: `table`, `list`, `value`, `bar`, or `line` |
 | `refresh` | No | `manual` | `manual` re-runs the query only when the note is rendered or you click **Refresh**. `auto` also re-runs it when the database file changes (see [Automatic refresh](#automatic-refresh)) |
 | `links` | No | — | Result columns whose values link to notes, separated by commas (see [Linking to notes](#linking-to-notes)) |
@@ -289,7 +303,7 @@ sql: |
 Each rendered block has three action buttons in its header:
 
 - **Refresh** — re-runs the query against the current state of the database file on disk.
-- **Save** — adds the query to your [saved queries](#saved-queries), so you can open it in the database browser. Queries that use [note properties](#using-note-properties) cannot be saved, because they only work in notes.
+- **Save** — adds the query to your [saved queries](#saved-queries), so you can open it in the database browser. Blocks that already use a saved query do not have this button.
 - **Embed** — replaces the live `sqlite-query` block with a static Markdown snapshot. The snapshot includes a timestamp and a frozen copy of the result as a Markdown table, making it safe to share or archive without requiring the database file.
 
 ### SQL rules

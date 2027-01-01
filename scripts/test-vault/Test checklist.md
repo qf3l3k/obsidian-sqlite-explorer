@@ -38,8 +38,11 @@ sql: |
 - [ ] Searching for `2026-03-1` finds 160 rows, and the keyboard stays open while typing
 - [ ] **Schema** and **Query** work, including typing and running a query
 - [ ] **Query → Save** stores a query, and saving it again under the same name offers **Replace**
-- [ ] **Save** on a block in [[Infrastructure]] stores its query, or says why it cannot (blocks that use a note property)
+- [ ] **Save** on a block in [[Infrastructure]] stores its query, also for blocks that use a note property
 - [ ] The command **Open saved query** lists it, and **Open** runs it, also when a note is open
+- [ ] Opening a saved query that uses `:environment` shows a field for it. After entering `production`, **Run** or Enter shows rows
+- [ ] **Saved queries → Copy as note block**, pasted into a note, shows the result
+- [ ] Saving a changed query under the same name also changes that note
 - [ ] **Saved queries** in the plugin settings opens the list, and opening a query closes the settings
 - [ ] Renaming the database in the file list keeps its saved queries working (rename it back afterwards)
 - [ ] Nothing at the bottom is hidden behind the toolbar of Obsidian
@@ -60,7 +63,7 @@ On a computer:
 
 - [ ] **Settings → SQLite Explorer → Add database**: **Browse** fills in the full path of a file outside the vault
 - [ ] With the name `Inventory`, the block below shows the tables of that file
-- [ ] **Open** closes the settings and shows the database, and its tab has the name of the database
+- [ ] **Open** closes the settings and shows the database, and both its tab and the title bar have the name of the database
 - [ ] The tab is still there after restarting Obsidian
 - [ ] **Query → Save**, then **Open saved query**, works
 - [ ] **Refresh** shows a change made by another program

@@ -247,5 +247,5 @@ test("binds parameters as values, never as SQL", async (t) => {
 test("reports parameters without a value", async (t) => {
   const session = await createFixture(t, "CREATE TABLE t (a)").open();
   assert.throws(() => session.runReadOnlyQuery("SELECT :host", 10, new Map()), /Add a "host" property/);
-  assert.throws(() => session.runReadOnlyQuery("SELECT :host", 10), /only work in sqlite-query blocks/);
+  assert.throws(() => session.runReadOnlyQuery("SELECT :host", 10), /has no value here/);
 });

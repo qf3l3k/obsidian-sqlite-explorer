@@ -46,7 +46,7 @@ export function validateReadOnlySql(sql: string): ValidatedSql {
   }
 
   if (UNSUPPORTED_PARAMETER.test(statement)) {
-    throw new Error("Unsupported parameter syntax. Use :name to refer to a note property.");
+    throw new Error("Unsupported parameter syntax. Use :name instead.");
   }
 
   const withoutParameters = statement.replace(NAMED_PARAMETER, " ");
@@ -60,8 +60,16 @@ export function validateReadOnlySql(sql: string): ValidatedSql {
     throw new Error("Blocked SQL keyword detected: REPLACE INTO");
   }
 
-  const parameterNames = [...new Set([...statement.matchAll(NAMED_PARAMETER)].map(([, name]) => name))];
-  return { normalizedSql: sql.slice(0, end).trim(), parameterNames };
+  return { normalizedSql: sql.slice(0, end).trim(), parameterNames: matchParameterNames(statement) };
+}
+
+/** Finds the names used as `:name`, also in SQL that is not complete or valid. */
+export function findParameterNames(sql: string): string[] {
+  return matchParameterNames(maskLiteralsAndComments(sql));
+}
+
+function matchParameterNames(maskedSql: string): string[] {
+  return [...new Set([...maskedSql.matchAll(NAMED_PARAMETER)].map(([, name]) => name))];
 }
 
 // Blanks out comments and quoted text without changing any offsets. Both are

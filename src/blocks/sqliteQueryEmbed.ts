@@ -9,7 +9,7 @@ export async function embedSqliteQuerySnapshot(
   app: App,
   sourcePath: string,
   section: MarkdownSectionInformation,
-  block: SqliteQueryBlock,
+  block: SqliteQueryBlock & { sql: string },
   resolvedSource: string,
   result: QueryResult,
   parameters: SqlParameters,
@@ -25,7 +25,7 @@ export async function embedSqliteQuerySnapshot(
 }
 
 function buildEmbeddedMarkdown(
-  block: SqliteQueryBlock,
+  block: SqliteQueryBlock & { sql: string },
   resolvedSource: string,
   result: QueryResult,
   parameters: SqlParameters,

@@ -38,6 +38,21 @@ export class TFile {
 
 export class Notice {}
 
+export class Events {
+  private readonly handlers: { name: string; callback: (...data: unknown[]) => unknown }[] = [];
+
+  on(name: string, callback: (...data: unknown[]) => unknown): unknown {
+    this.handlers.push({ name, callback });
+    return {};
+  }
+
+  trigger(name: string, ...data: unknown[]): void {
+    for (const handler of this.handlers) {
+      if (handler.name === name) handler.callback(...data);
+    }
+  }
+}
+
 export class Modal {}
 
 export const Platform = { isDesktopApp: true, isMobile: false };

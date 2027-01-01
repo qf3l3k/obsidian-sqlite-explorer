@@ -1,4 +1,4 @@
-import { Notice, Plugin, TFile, WorkspaceLeaf } from "obsidian";
+import { Events, Notice, Plugin, TFile, WorkspaceLeaf } from "obsidian";
 import {
   EXTERNAL_DATABASE_VIEW_TYPE,
   SQLITE_DATABASE_VIEW_TYPE,
@@ -28,6 +28,8 @@ export default class SqlitePlugin extends Plugin {
   sessionRegistry!: SessionRegistry;
   savedQueries!: SavedQueryStore;
   externalDatabases!: ExternalDatabaseStore;
+  /** Triggers `saved-queries-changed` after a saved query was added, changed or removed. */
+  readonly events = new Events();
   private sqliteService!: SqliteService;
   private stateService!: PersistedStateService;
   private pluginData: SqlitePluginData = {
@@ -103,6 +105,7 @@ export default class SqlitePlugin extends Plugin {
   // Without this, data synced from another device would be overwritten by the next save.
   override async onExternalSettingsChange(): Promise<void> {
     await this.loadSettings();
+    this.events.trigger("saved-queries-changed");
   }
 
   async loadSettings(): Promise<void> {
@@ -118,7 +121,10 @@ export default class SqlitePlugin extends Plugin {
     };
     this.settings = this.pluginData.settings;
     this.stateService = new PersistedStateService(this.pluginData.databaseViewState);
-    this.savedQueries = new SavedQueryStore(this.pluginData.savedQueries, () => this.saveSettings());
+    this.savedQueries = new SavedQueryStore(this.pluginData.savedQueries, async () => {
+      await this.saveSettings();
+      this.events.trigger("saved-queries-changed");
+    });
     this.externalDatabases = new ExternalDatabaseStore(
       this.pluginData.externalDatabases,
       () => this.saveSettings(),

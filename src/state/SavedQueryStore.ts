@@ -20,7 +20,7 @@ export function readSavedQueries(value: unknown): SavedQuery[] {
 export class SavedQueryStore {
   /**
    * @param queries - Saved queries, which the store changes in place
-   * @param persist - Stores the plugin data
+   * @param persist - Stores the plugin data. Called after every change
    */
   constructor(private readonly queries: SavedQuery[], private readonly persist: () => Promise<void>) {}
 

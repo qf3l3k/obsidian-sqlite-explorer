@@ -20,7 +20,7 @@ export function openSaveQueryDialog(
     initialName,
     submitLabel: "Save",
     check: (name) => savedQueries.find(databasePath, name)
-      ? { message: "This replaces the saved query with the same name.", submitLabel: "Replace" }
+      ? { message: "This replaces the saved query with the same name, also in notes that use it.", submitLabel: "Replace" }
       : {},
     onSubmit: async (name) => {
       await savedQueries.save(databasePath, name, sql);

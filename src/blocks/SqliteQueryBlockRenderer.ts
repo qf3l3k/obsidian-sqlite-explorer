@@ -18,6 +18,9 @@ import { buildNoteParameters } from "./noteParameters";
 import { parseSqliteQueryBlock, type SqliteQueryBlock } from "./sqliteQueryBlockParser";
 import { embedSqliteQuerySnapshot } from "./sqliteQueryEmbed";
 
+/** A block with the SQL to run, which may come from a saved query. */
+type ResolvedQueryBlock = SqliteQueryBlock & { sql: string };
+
 // Limits how often a busy database can trigger a new render.
 const AUTO_REFRESH_INTERVAL_MS = 1000;
 // Obsidian does not report changes outside the vault, so those files are checked.
@@ -55,6 +58,7 @@ export class SqliteQueryBlockRenderer extends MarkdownRenderChild implements Hov
       this.registerAutoRefresh();
     }
     this.registerPropertyRefresh();
+    this.registerSavedQueryRefresh();
     void this.render();
   }
 
@@ -69,13 +73,15 @@ export class SqliteQueryBlockRenderer extends MarkdownRenderChild implements Hov
     if (this.cancelled || !block) return;
 
     const renderId = ++this.latestRenderId;
+    let resolved: ResolvedQueryBlock | null = null;
     let result: QueryResult | null = null;
     let links: NoteLinks | null = null;
     let failure: unknown = null;
 
     try {
-      this.usedParameters = this.collectUsedParameters(block);
-      result = await this.runQuery(block, this.usedParameters);
+      resolved = this.resolveQuery(block);
+      this.usedParameters = this.collectUsedParameters(resolved);
+      result = await this.runQuery(resolved, this.usedParameters);
       links = new NoteLinks(this.plugin.app, block.links, result.columns, this.ctx.sourcePath, this);
     } catch (error) {
       failure = error;
@@ -88,13 +94,13 @@ export class SqliteQueryBlockRenderer extends MarkdownRenderChild implements Hov
     const wasDataShown = this.containerEl.querySelector("details")?.open ?? false;
     this.containerEl.empty();
     const header = this.renderHeader(block);
-    if (!result || !links) {
+    if (!resolved || !result || !links) {
       this.renderError(failure);
       return;
     }
 
-    this.renderSaveButton(header, block);
-    this.renderEmbedButton(header, block, result, this.usedParameters, links);
+    if (!block.queryName) this.renderSaveButton(header, resolved);
+    this.renderEmbedButton(header, resolved, result, this.usedParameters, links);
     const body = this.containerEl.createDiv({ cls: "sqlite-block-body" });
     if (result.truncated) {
       body.createEl("p", {
@@ -114,7 +120,7 @@ export class SqliteQueryBlockRenderer extends MarkdownRenderChild implements Hov
 
   // The registry shares one open session across all blocks that reference the
   // same database file. Results are plain data, so it can be released right away.
-  private async runQuery(block: SqliteQueryBlock, parameters: SqlParameters): Promise<QueryResult> {
+  private async runQuery(block: ResolvedQueryBlock, parameters: SqlParameters): Promise<QueryResult> {
     const { sessionRegistry, settings } = this.plugin;
     const session = await sessionRegistry.acquire(this.databasePath);
     try {
@@ -164,18 +170,46 @@ export class SqliteQueryBlockRenderer extends MarkdownRenderChild implements Hov
 
         try {
           // Fires on every edit of the note, but most do not affect the query.
-          const current = this.collectUsedParameters(this.block);
+          const current = this.collectUsedParameters(this.resolveQuery(this.block));
           if (serializeParameters(current) !== serializeParameters(this.usedParameters)) {
             void this.render();
           }
         } catch {
-          // The SQL is invalid, which render() has already reported.
+          // The query is missing or invalid, which render() has already reported.
         }
       })
     );
   }
 
-  private collectUsedParameters(block: SqliteQueryBlock): SqlParameters {
+  private registerSavedQueryRefresh(): void {
+    const { block } = this;
+    if (!block?.queryName) return;
+
+    const readSql = (): string | null =>
+      this.plugin.savedQueries.find(this.databasePath, block.queryName ?? "")?.sql ?? null;
+    let sql = readSql();
+    this.registerEvent(
+      this.plugin.events.on("saved-queries-changed", () => {
+        const current = readSql();
+        if (current === sql) return;
+        sql = current;
+        void this.render();
+      })
+    );
+  }
+
+  private resolveQuery(block: SqliteQueryBlock): ResolvedQueryBlock {
+    if (block.sql !== null) return { ...block, sql: block.sql };
+
+    const name = block.queryName ?? "";
+    const query = this.plugin.savedQueries.find(this.databasePath, name);
+    if (!query) {
+      throw new Error(`There is no saved query called "${name}" for this database. It may have been renamed or deleted.`);
+    }
+    return { ...block, sql: query.sql };
+  }
+
+  private collectUsedParameters(block: ResolvedQueryBlock): SqlParameters {
     const { app } = this.plugin;
     const note = app.vault.getFileByPath(this.ctx.sourcePath);
     const properties = note ? app.metadataCache.getFileCache(note)?.frontmatter : undefined;
@@ -192,6 +226,9 @@ export class SqliteQueryBlockRenderer extends MarkdownRenderChild implements Hov
   private renderHeader(block: SqliteQueryBlock): HTMLElement {
     const header = this.containerEl.createDiv({ cls: "sqlite-block-header" });
     header.createEl("span", { text: this.databasePath, cls: "sqlite-block-source" });
+    if (block.queryName) {
+      header.createEl("span", { text: block.queryName, cls: "sqlite-meta-pill" });
+    }
     header.createEl("span", { text: block.view, cls: "sqlite-meta-pill" });
     if (block.refresh === "auto") {
       header.createEl("span", { text: "Auto", cls: "sqlite-meta-pill" });
@@ -204,23 +241,17 @@ export class SqliteQueryBlockRenderer extends MarkdownRenderChild implements Hov
     return header;
   }
 
-  private renderSaveButton(header: HTMLElement, { sql }: SqliteQueryBlock): void {
+  private renderSaveButton(header: HTMLElement, { sql }: ResolvedQueryBlock): void {
     const saveButton = header.createEl("button", { text: "Save", cls: "sqlite-block-save" });
     saveButton.setAttr("title", "Add this query to your saved queries.");
     saveButton.onclick = () => {
-      // Saved queries run in the database browser, where no note gives them values.
-      const [parameterName] = validateReadOnlySql(sql).parameterNames;
-      if (parameterName) {
-        new Notice(`This query cannot be saved. It uses :${parameterName}, which only has a value in a note.`);
-        return;
-      }
       openSaveQueryDialog(this.plugin.app, this.plugin.savedQueries, { databasePath: this.databasePath, sql });
     };
   }
 
   private renderEmbedButton(
     header: HTMLElement,
-    block: SqliteQueryBlock,
+    block: ResolvedQueryBlock,
     result: QueryResult,
     parameters: SqlParameters,
     links: NoteLinks

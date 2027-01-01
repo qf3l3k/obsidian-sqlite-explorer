@@ -220,7 +220,7 @@ export class SqliteDatabaseSession {
     const bindings: Record<string, SqlParameterValue> = {};
     for (const name of names) {
       if (!parameters) {
-        throw new Error(`:${name} has no value here. Parameters only work in sqlite-query blocks.`);
+        throw new Error(`:${name} has no value here.`);
       }
 
       const value = parameters.get(name.toLowerCase());

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { formatSqliteQueryBlock } from "../src/blocks/formatSqliteQueryBlock";
+import { formatSavedQueryBlock, formatSqliteQueryBlock } from "../src/blocks/formatSqliteQueryBlock";
 import { parseSqliteQueryBlock } from "../src/blocks/sqliteQueryBlockParser";
 
 function readBack(block: string) {
@@ -38,4 +38,10 @@ test("backticks in the query cannot end the block", () => {
 test("refers to external databases by name", () => {
   const { source } = parseSqliteQueryBlock(formatSqliteQueryBlock("external:Inventory", "SELECT 1").replace(/^.*\n|```\n$/g, ""));
   assert.equal(source, "external:Inventory");
+});
+
+test("writes a block that uses a saved query", () => {
+  const block = readBack(formatSavedQueryBlock("data/a.db", "By role"));
+  assert.equal(block.source, "/data/a.db");
+  assert.equal(block.queryName, "By role");
 });

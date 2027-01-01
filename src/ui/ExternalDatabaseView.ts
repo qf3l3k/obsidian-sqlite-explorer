@@ -38,6 +38,8 @@ export class ExternalDatabaseView extends ItemView {
     const name = (state as { database?: unknown } | null)?.database;
     if (typeof name !== "string" || !name) return;
     this.databaseName = name;
+    // Obsidian fills in the title bar when it creates the view, before the name is known.
+    this.containerEl.querySelector(".view-header-title")?.setText(name);
     await this.browser.open(toExternalPath(name));
   }
 

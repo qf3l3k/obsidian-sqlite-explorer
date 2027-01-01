@@ -90,7 +90,8 @@ test("opens the note once and shows a hover preview", () => {
 
 test("writes real links into snapshots and escapes them in tables", async () => {
   const { app, state } = createApp();
-  const block = parseSqliteQueryBlock("source: a.db\nlinks: host\nsql: SELECT host, n FROM t");
+  const sql = "SELECT host, n FROM t";
+  const block = { ...parseSqliteQueryBlock(`source: a.db\nlinks: host\nsql: ${sql}`), sql };
   const rows: SqlValue[][] = [["web-01", 1], ["Servers/web-01", 2], ["missing", 3], ["map.png", 4]];
   const text = "```sqlite-query\n...\n```";
   state.content = `before\n${text}\nafter`;

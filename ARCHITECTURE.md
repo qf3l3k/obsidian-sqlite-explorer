@@ -45,7 +45,7 @@ The plugin is organized around a few clear module boundaries:
 ### sqlite-query blocks
 
 1. `sqliteQueryBlockParser` parses fenced block fields.
-2. `SqliteQueryBlockRenderer` resolves the vault-relative database path.
+2. `SqliteQueryBlockRenderer` resolves the database path and, for a `query` field, the SQL of the saved query. The plugin triggers `saved-queries-changed` when saved queries change, and the block renders again if its own did.
 3. `buildNoteParameters` turns the note's properties into values for `:name` parameters, which are bound and never inserted into the SQL text.
 4. A shared session is opened via the plugin, the query is executed through `runReadOnlyQuery`, and the result is rendered.
 5. `NoteLinks` turns values in the `links` columns into note links, for both the rendered block and the snapshot.

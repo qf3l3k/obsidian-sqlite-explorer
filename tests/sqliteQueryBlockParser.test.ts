@@ -16,7 +16,7 @@ sql: |
   assert.equal(block.source, "Assets/Data/infra.sqlite");
   assert.equal(block.view, "table");
   assert.equal(block.refresh, "manual");
-  assert.match(block.sql, /SELECT hostname, role/);
+  assert.match(block.sql ?? "", /SELECT hostname, role/);
 });
 
 test("defaults view to table and refresh to manual", () => {
@@ -77,4 +77,11 @@ test("splits link columns and defaults to none", () => {
   const block = (extra: string) => parseSqliteQueryBlock(`source: a.db\n${extra}\nsql: SELECT 1`);
   assert.deepEqual(block("links: hostname, Main owner,").links, ["hostname", "Main owner"]);
   assert.deepEqual(block("").links, []);
+});
+
+test("accepts a saved query instead of SQL, but not both", () => {
+  const block = parseSqliteQueryBlock("source: a.db\nquery: Servers: by role");
+  assert.equal(block.queryName, "Servers: by role");
+  assert.equal(block.sql, null);
+  assert.throws(() => parseSqliteQueryBlock("source: a.db\nquery: x\nsql: SELECT 1"), /not both/);
 });
