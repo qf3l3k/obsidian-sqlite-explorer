@@ -2,11 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [1.3.0] - 2027-01-01
 
 ### Added
 
 - **Desktop only:** databases outside the vault can be added in the settings and used by name, as in `source: external:Inventory`. They are read in parts, so very large files open right away. Phones and tablets cannot open them and show a message instead.
+
+### Changed
+
+- Requires Obsidian 1.8.7 or newer. Before, it was 1.8.3.
 
 ## [1.2.0] - 2026-12-30
 
