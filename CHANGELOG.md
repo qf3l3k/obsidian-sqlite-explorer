@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- Notes can use a saved query by its name, with `query:` instead of `sql:`. Changing the saved query updates all of them.
+- The query runner has a field for each `:name` in a query. Queries that use note properties can now be saved and opened in the database browser.
+
+### Changed
+
+- **Copy as note block** in the list of saved queries copies a block that refers to the query by its name.
+
+### Fixed
+
+- The title bar above an external database shows its name.
+
 ## [1.3.0] - 2027-01-01
 
 ### Added

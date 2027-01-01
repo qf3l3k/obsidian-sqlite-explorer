@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { setImmediate } from "node:timers/promises";
 import test from "node:test";
-import type { MarkdownPostProcessorContext } from "obsidian";
+import { Events, type MarkdownPostProcessorContext } from "obsidian";
 import { SqliteQueryBlockRenderer } from "../src/blocks/SqliteQueryBlockRenderer";
 import type SqlitePlugin from "../src/main";
 import type { SqlParameters } from "../src/sqlite/SqliteService";
@@ -48,14 +48,16 @@ class FakeElement {
 type Handler = (file: { path: string }) => void;
 
 // Each query returns its run number and host parameter as the only row.
-function renderBlock(fields: string, frontmatter: Record<string, unknown> = {}) {
+function renderBlock(fields: string, frontmatter: Record<string, unknown> = {}, savedQueries = new Map<string, string>()) {
+  const events = new Events();
   const handlers = new Map<string, Handler>();
   const on = (name: string, handler: Handler) => handlers.set(name, handler);
   const pending: (() => void)[] = [];
-  const state = { runs: 0, frontmatter, isPaused: false, openSessions: 0, pending };
+  const state = { runs: 0, lastSql: "", frontmatter, isPaused: false, openSessions: 0, pending };
   const session = {
-    runReadOnlyQuery: (_sql: string, _maxRows: number, parameters: SqlParameters) => {
+    runReadOnlyQuery: (sql: string, _maxRows: number, parameters: SqlParameters) => {
       state.runs += 1;
+      state.lastSql = sql;
       return { columns: ["x"], rows: [[`run${state.runs} ${parameters.get("host") ?? "-"}`]], sql: "", truncated: false };
     }
   };
@@ -65,6 +67,13 @@ function renderBlock(fields: string, frontmatter: Record<string, unknown> = {}) 
       metadataCache: { on, getFileCache: () => ({ frontmatter: state.frontmatter }) }
     },
     settings: { maxQueryResultRows: 10 },
+    events,
+    savedQueries: {
+      find: (databasePath: string, name: string) => {
+        const sql = databasePath === "x.db" ? savedQueries.get(name) : undefined;
+        return sql ? { sql } : null;
+      }
+    },
     externalDatabases: { find: (name: string) => (name.toLowerCase() === "inventory" ? { name: "Inventory" } : null) },
     sessionRegistry: {
       acquire: async () => {
@@ -89,7 +98,11 @@ function renderBlock(fields: string, frontmatter: Record<string, unknown> = {}) 
     handlers.get(name)?.({ path });
     await setImmediate();
   };
-  return { element, renderer, state, emit };
+  const changeSavedQueries = async () => {
+    events.trigger("saved-queries-changed");
+    await setImmediate();
+  };
+  return { element, renderer, state, emit, changeSavedQueries };
 }
 
 test("auto refresh reacts to the database and its WAL only", async () => {
@@ -160,4 +173,34 @@ test("uses the stored spelling of an external database", async () => {
   await setImmediate();
   assert.match(element.allText(), /external:Inventory/);
   assert.doesNotMatch(element.allText(), /Notes/);
+});
+
+test("runs a saved query with the properties of the note", async () => {
+  const { element, state } = renderBlock("source: /x.db\nquery: Q", { host: "a" }, new Map([["Q", "SELECT :host"]]));
+  await setImmediate();
+  assert.equal(state.lastSql, "SELECT :host");
+  assert.match(element.allText(), /run1 a/);
+  assert.doesNotMatch(element.allText(), /Save/);
+});
+
+test("follows changes of its saved query only", async () => {
+  const queries = new Map([["Q", "SELECT 1"]]);
+  const { element, state, changeSavedQueries } = renderBlock("source: /x.db\nquery: Q", {}, queries);
+  await setImmediate();
+  queries.set("Other", "SELECT 9");
+  await changeSavedQueries();
+  assert.equal(state.runs, 1);
+
+  queries.set("Q", "SELECT 2");
+  await changeSavedQueries();
+  assert.equal(state.lastSql, "SELECT 2");
+
+  queries.delete("Q");
+  await changeSavedQueries();
+  assert.match(element.allText(), /no saved query called "Q"/);
+
+  queries.set("Q", "SELECT 3");
+  await changeSavedQueries();
+  assert.equal(state.lastSql, "SELECT 3");
+  assert.doesNotMatch(element.allText(), /no saved query/);
 });

@@ -9,7 +9,10 @@ export interface SqliteQueryBlock {
   refresh: SqliteQueryRefreshMode;
   /** Result columns whose values link to notes. */
   links: string[];
-  sql: string;
+  /** Null if the block uses a saved query. */
+  sql: string | null;
+  /** Name of the saved query to run. Null if the block has its own SQL. */
+  queryName: string | null;
 }
 
 export function parseSqliteQueryBlock(source: string): SqliteQueryBlock {
@@ -58,9 +61,13 @@ export function parseSqliteQueryBlock(source: string): SqliteQueryBlock {
     throw new Error("sqlite-query block requires a source field.");
   }
 
-  const sql = fields.get("sql");
-  if (!sql) {
-    throw new Error("sqlite-query block requires a sql field.");
+  const sql = fields.get("sql") || null;
+  const queryName = fields.get("query") || null;
+  if (!sql && !queryName) {
+    throw new Error("sqlite-query block requires a sql field, or a query field with the name of a saved query.");
+  }
+  if (sql && queryName) {
+    throw new Error("sqlite-query block can have a sql field or a query field, but not both.");
   }
 
   const requestedView = (fields.get("view") ?? "table").toLowerCase();
@@ -81,6 +88,7 @@ export function parseSqliteQueryBlock(source: string): SqliteQueryBlock {
     view,
     refresh,
     links,
-    sql
+    sql,
+    queryName
   };
 }

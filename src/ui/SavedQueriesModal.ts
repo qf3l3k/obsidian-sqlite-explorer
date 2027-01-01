@@ -1,5 +1,5 @@
 import { Modal, Notice, Platform, Setting } from "obsidian";
-import { formatSqliteQueryBlock } from "../blocks/formatSqliteQueryBlock";
+import { formatSavedQueryBlock } from "../blocks/formatSqliteQueryBlock";
 import type { SqlitePlugin } from "../main";
 import type { SavedQuery } from "../state/SavedQueryStore";
 import { ConfirmModal } from "./ConfirmModal";
@@ -77,7 +77,7 @@ export class SavedQueriesModal extends Modal {
   }
 
   private renderQuery(query: SavedQuery): void {
-    const { name, databasePath, sql, createdAt } = query;
+    const { name, databasePath, createdAt } = query;
     const isAvailable = this.isAvailable(query);
     const created = new Date(createdAt).toLocaleDateString();
 
@@ -88,7 +88,7 @@ export class SavedQueriesModal extends Modal {
       .addExtraButton((button) =>
         button.setIcon("copy").setTooltip("Copy as note block").onClick(async () => {
           try {
-            await navigator.clipboard.writeText(formatSqliteQueryBlock(databasePath, sql));
+            await navigator.clipboard.writeText(formatSavedQueryBlock(databasePath, name));
             new Notice("Copied. Paste it into a note to show the result there.");
           } catch (error) {
             new Notice(`Copy failed: ${error instanceof Error ? error.message : "Unknown error."}`);
@@ -121,7 +121,7 @@ export class SavedQueriesModal extends Modal {
         const other = savedQueries.find(databasePath, newName);
         return other && other.name !== name
           ? { message: "Another query for this database already has this name.", isBlocked: true }
-          : {};
+          : newName.trim() === name ? {} : { message: `Notes with "query: ${name}" need the new name.` };
       },
       onSubmit: async (newName) => {
         await savedQueries.rename(databasePath, name, newName);
@@ -133,7 +133,7 @@ export class SavedQueriesModal extends Modal {
   private delete({ databasePath, name }: SavedQuery): void {
     new ConfirmModal(this.app, {
       title: "Delete saved query?",
-      message: `"${name}" will be removed from your saved queries. The database is not changed.`,
+      message: `"${name}" will be removed from your saved queries, and notes can no longer use it. The database is not changed.`,
       confirmLabel: "Delete",
       onConfirm: async () => {
         await this.plugin.savedQueries.delete(databasePath, name);

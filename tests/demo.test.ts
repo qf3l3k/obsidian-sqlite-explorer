@@ -41,6 +41,7 @@ async function checkBlocks(text: string, notePath: string): Promise<void> {
       ? block.source.slice(1)
       : path.posix.join(path.posix.dirname(notePath), block.source);
     const session = await service.openDatabasePath(databasePath);
+    assert.ok(block.sql);
     const result = session.runReadOnlyQuery(block.sql, undefined, parameters);
     assert.ok(result.rows.length > 0, `no rows for:\n${block.sql}`);
     for (const column of block.links) assert.ok(result.columns.includes(column), `no column ${column}`);
@@ -59,8 +60,8 @@ test("README examples work with the demo database", async () => {
   const readme = fs.readFileSync("README.md", "utf8");
   const examples = [...readme.matchAll(/^````markdown\n([\s\S]*?)^````$/gm)].map(([, example]) => example);
   assert.equal(findBlocks(readme).length, examples.length);
-  // External databases have no demo file.
-  const vaultExamples = examples.filter((example) => !example.includes("source: external:"));
-  assert.equal(vaultExamples.length, examples.length - 1);
-  for (const example of vaultExamples) await checkBlocks(example, "Example.md");
+  // External databases have no demo file, and saved queries are not part of the demo.
+  const ownExamples = examples.filter((example) => !/^source: external:|^query: /m.test(example));
+  assert.equal(ownExamples.length, examples.length - 2);
+  for (const example of ownExamples) await checkBlocks(example, "Example.md");
 });

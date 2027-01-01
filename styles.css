@@ -239,6 +239,28 @@
   gap: 8px;
 }
 
+.sqlite-parameters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.sqlite-parameters:empty {
+  display: none;
+}
+
+.sqlite-parameter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sqlite-parameter-name {
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-small);
+}
+
 /* Saved queries */
 .sqlite-name-form {
   display: flex;

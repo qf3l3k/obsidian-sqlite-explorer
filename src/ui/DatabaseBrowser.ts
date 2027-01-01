@@ -1,12 +1,12 @@
 import { Notice, debounce } from "obsidian";
 import type { SqlitePlugin } from "../main";
-import type { DatabaseObject, QueryResult, SortOrder, SqliteDatabaseSession } from "../sqlite/SqliteService";
+import type { DatabaseObject, QueryResult, SortOrder, SqliteDatabaseSession, SqlParameters } from "../sqlite/SqliteService";
 import type { SqlValue } from "sql.js";
 import { formatSqliteQueryBlock } from "../blocks/formatSqliteQueryBlock";
 import { getExternalName } from "../sqlite/externalPath";
 import { copyResultAsMarkdownTable, exportResultAsCsv } from "./exportHelpers";
 import { renderSchemaPanel } from "./SchemaPanel";
-import { renderQueryRunnerPanel } from "./QueryRunnerPanel";
+import { readParameterInput, renderQueryRunnerPanel, uniqueParameterNames } from "./QueryRunnerPanel";
 import { renderCell } from "./QueryResultRenderer";
 import { openSaveQueryDialog } from "./openSaveQueryDialog";
 import { SavedQueriesModal } from "./SavedQueriesModal";
@@ -24,6 +24,8 @@ export class DatabaseBrowser {
   private isSchemaVisible = false;
   private isQueryRunnerVisible = false;
   private queryText = "";
+  /** Text entered for the parameters of queries, kept until the view closes. */
+  private readonly parameterInputs = new Map<string, string>();
   /** Name of the saved query that was opened or saved last. */
   private savedQueryName = "";
   private queryError: string | null = null;
@@ -80,7 +82,7 @@ export class DatabaseBrowser {
     }
   }
 
-  /** Shows the query runner with a saved query and runs it. */
+  /** Shows the query runner with a saved query and runs it, unless it needs values first. */
   async openQuery(sql: string, name: string): Promise<void> {
     await this.loading;
     // The database could not be opened, which the view already says.
@@ -90,7 +92,14 @@ export class DatabaseBrowser {
     this.queryText = sql;
     this.savedQueryName = name;
     this.isQueryRunnerVisible = true;
-    await this.runQuery();
+    if (this.findMissingParameter() === null) {
+      await this.runQuery();
+      return;
+    }
+
+    await this.renderLoadedState();
+    Array.from(this.contentEl.querySelectorAll<HTMLInputElement>(".sqlite-parameter input"))
+      .find((input) => !input.value.trim())?.focus();
   }
 
   private async loadSession(databasePath: string): Promise<void> {
@@ -153,6 +162,7 @@ export class DatabaseBrowser {
     if (this.isQueryRunnerVisible) {
       renderQueryRunnerPanel(chrome, {
         sql: this.queryText,
+        parameterInputs: this.parameterInputs,
         error: this.queryError,
         onChange: (value) => {
           this.queryText = value;
@@ -548,7 +558,13 @@ export class DatabaseBrowser {
     }
 
     try {
-      this.queryResult = this.session.runReadOnlyQuery(this.queryText, this.plugin.settings.maxQueryResultRows);
+      const missing = this.findMissingParameter();
+      if (missing !== null) throw new Error(`Enter a value for :${missing}.`);
+      this.queryResult = this.session.runReadOnlyQuery(
+        this.queryText,
+        this.plugin.settings.maxQueryResultRows,
+        this.readParameters()
+      );
       this.queryError = null;
       this.sort = null;
     } catch (error) {
@@ -557,6 +573,16 @@ export class DatabaseBrowser {
     }
 
     await this.renderLoadedState();
+  }
+
+  private findMissingParameter(): string | null {
+    return uniqueParameterNames(this.queryText).find((name) => !this.parameterInputs.get(name)?.trim()) ?? null;
+  }
+
+  private readParameters(): SqlParameters {
+    return new Map(
+      uniqueParameterNames(this.queryText).map((name) => [name, readParameterInput((this.parameterInputs.get(name) ?? "").trim())])
+    );
   }
 
   private saveQuery(databasePath: string): void {
