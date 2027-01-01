@@ -109,6 +109,8 @@ Use an external database for a file that should not be in your vault, because it
 2. Give it a name, such as `Inventory`, and choose its file. Any file extension works.
 3. Choose **Open**, or run **Open external database** from the command palette.
 
+![The settings with an external database and the buttons to edit, remove and open it](./docs/images/external-settings.png)
+
 In notes, refer to it by name instead of a path:
 
 ````markdown
@@ -123,6 +125,8 @@ sql: |
 ````
 
 Everything else works as it does for databases in the vault, including saved queries. CSV files are saved at the top level of the vault.
+
+![The database browser showing the schema and rows of a large external database](./docs/images/external-browser.png)
 
 - **Several computers:** the name is stored with the plugin's settings, so it can be synced. The location of the file is only stored on each computer. On another computer, choose the file once with the pencil button in the settings.
 - **Renaming:** saved queries follow the new name, but you have to change it in your notes.
