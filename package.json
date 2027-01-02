@@ -1,6 +1,6 @@
 {
   "name": "sqlite-explorer",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Browse SQLite databases from your vault, query tables, and embed live results in notes.",
   "main": "main.js",
   "type": "module",
@@ -30,7 +30,7 @@
     "builtin-modules": "^5.0.0",
     "esbuild": "^0.25.9",
     "eslint": "^9.39.1",
-    "eslint-plugin-obsidianmd": "^0.2.4",
+    "eslint-plugin-obsidianmd": "^0.6.0",
     "obsidian": "1.8.7",
     "tslib": "^2.8.1",
     "typescript": "^5.9.2",

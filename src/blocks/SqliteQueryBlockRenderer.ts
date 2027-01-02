@@ -153,7 +153,6 @@ export class SqliteQueryBlockRenderer extends MarkdownRenderChild implements Hov
     let token = this.plugin.getExternalChangeToken(name);
     this.registerInterval(
       // registerInterval() clears timers of the main window only.
-      // eslint-disable-next-line obsidianmd/prefer-active-doc
       window.setInterval(() => {
         const current = this.plugin.getExternalChangeToken(name);
         if (current === token) return;
