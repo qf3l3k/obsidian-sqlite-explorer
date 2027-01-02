@@ -1,7 +1,7 @@
 {
   "id": "sqlite-explorer",
   "name": "SQLite Explorer",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "minAppVersion": "1.8.7",
   "description": "Browse SQLite databases from your vault, query tables, and embed live results in notes.",
   "author": "qf3l3k",

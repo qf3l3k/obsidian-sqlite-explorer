@@ -18,7 +18,6 @@ export interface DesktopFileSystem {
 
 function requireModule(name: string): unknown {
   // Popout windows may not have this function, so it must come from the main one.
-  // eslint-disable-next-line obsidianmd/prefer-active-doc
   return (window as Window & { require?: (module: string) => unknown }).require?.(name);
 }
 

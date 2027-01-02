@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.4.1] - 2027-01-02
+
+### Fixed
+
+- Corrects two code comments that failed the automated review of the Obsidian plugin directory. The plugin works the same as 1.4.0.
+
 ## [1.4.0] - 2027-01-01
 
 ### Added
